@@ -1,0 +1,3487 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>স্কুল নেম - স্কুল ম্যানেজমেন্ট</title>
+    <!-- QR Generator & Scanner Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <!-- Google Identity Services (OAuth 2.0) -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --primary-dark: #0f172a;
+            --secondary: #0d9488;
+            --danger: #dc2626;
+            --success: #16a34a;
+            --warning: #d97706;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #1e293b;
+            --border: #cbd5e1;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--bg); color: var(--text); padding-bottom: 70px; }
+
+        /* Login Screen */
+        .overlay {
+            position: fixed; inset: 0;
+            background: linear-gradient(135deg, #1e3a8a 0%, #0f766e 100%);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 9999; padding: 15px; overflow-y: auto;
+        }
+        .auth-card {
+            background: white; padding: 22px; border-radius: 16px;
+            width: 100%; max-width: 400px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3);
+            text-align: center; max-height: 95vh; overflow-y: auto;
+        }
+        .auth-card h2 { color: var(--primary); margin-bottom: 4px; font-size: 21px; }
+        .auth-card p { color: #64748b; font-size: 12px; margin-bottom: 14px; }
+
+        .form-group { margin-bottom: 10px; text-align: left; }
+        .form-group label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: #334155; }
+        .form-control {
+            width: 100%; padding: 9px 10px; border: 1px solid var(--border);
+            border-radius: 8px; font-size: 13px; outline: none; background: #fff;
+        }
+        .form-control:focus { border-color: var(--primary); }
+
+        .btn {
+            display: inline-block; width: 100%; padding: 11px; border: none;
+            border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; text-align: center;
+            transition: opacity 0.2s;
+        }
+        .btn:active { opacity: 0.85; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-warning { background: var(--warning); color: white; }
+        .btn-secondary { background: var(--secondary); color: white; }
+        .btn-support { background: #ec4899; color: white; }
+        .btn-google { background: #ffffff; color: #1e293b; border: 1px solid #cbd5e1; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .btn-sm { padding: 6px 10px; font-size: 12px; width: auto; }
+
+        /* Custom Toast Notification */
+        #toast {
+            visibility: hidden; min-width: 250px; background-color: #0f172a; color: #fff;
+            text-align: center; border-radius: 8px; padding: 12px; position: fixed;
+            z-index: 99999; left: 50%; bottom: 75px; transform: translateX(-50%);
+            font-size: 13px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.3);
+        }
+        #toast.show { visibility: visible; animation: fadein 0.3s, fadeout 0.3s 2.2s; }
+        @keyframes fadein { from { bottom: 40px; opacity: 0; } to { bottom: 75px; opacity: 1; } }
+        @keyframes fadeout { from { bottom: 75px; opacity: 1; } to { bottom: 40px; opacity: 0; } }
+
+        /* Header */
+        header {
+            background: var(--primary); color: white; padding: 12px 15px;
+            position: sticky; top: 0; z-index: 100; display: flex;
+            justify-content: space-between; align-items: center; box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+            gap: 8px;
+        }
+        header h2 { font-size: 16px; display: inline-flex; align-items: center; gap: 6px; }
+        .pencil-btn {
+            background: rgba(255,255,255,0.2); border: none; color: #fff;
+            border-radius: 6px; padding: 2px 6px; font-size: 12px; cursor: pointer;
+        }
+        .school-badge { background: rgba(255,255,255,0.2); padding: 3px 8px; border-radius: 12px; font-size: 11px; display: inline-block; margin-top: 2px; }
+        .sync-indicator { font-size: 10px; background: rgba(22, 163, 74, 0.25); color: #bbf7d0; padding: 2px 7px; border-radius: 10px; margin-left: 4px; }
+
+        /* Institution Menu Dropdown (School Icon) */
+        .header-right-group { display: flex; gap: 6px; align-items: center; position: relative; }
+        .institution-btn {
+            width: 34px; height: 34px; border-radius: 50%;
+            background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.35);
+            color: #ffffff; font-size: 17px; cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .institution-btn:hover { background: rgba(255,255,255,0.3); }
+        .institution-dropdown {
+            display: none; position: absolute; top: 44px; right: 0;
+            width: 245px; background: #ffffff; color: #1e293b;
+            border-radius: 12px; box-shadow: 0 12px 28px rgba(15, 23, 42, 0.25);
+            border: 1px solid #cbd5e1; overflow: hidden; z-index: 500;
+        }
+        .institution-dropdown.open { display: block; animation: modalPop 0.16s ease-out; }
+        .inst-menu-item {
+            width: 100%; background: #ffffff; border: none; border-bottom: 1px solid #e2e8f0;
+            padding: 11px 14px; font-size: 13px; font-weight: 600; color: #1e293b;
+            text-align: left; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+        }
+        .inst-menu-item:last-child { border-bottom: none; color: #dc2626; }
+        .inst-menu-item:hover { background: #f1f5f9; }
+
+        .container { padding: 12px; max-width: 960px; margin: 0 auto; }
+        .card {
+            background: var(--card); border-radius: 12px; padding: 14px;
+            margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border: 1px solid #e2e8f0;
+        }
+        .card-title {
+            font-size: 14px; font-weight: 700; color: var(--primary); margin-bottom: 10px;
+            border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;
+        }
+
+        .stat-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: center; margin-bottom: 8px;
+        }
+        .stat-box { background: #f1f5f9; padding: 10px; border-radius: 8px; }
+        .stat-title { font-size: 11px; color: #64748b; }
+        .stat-val { font-size: 15px; font-weight: bold; margin-top: 2px; }
+
+        /* Excel-like Sheet Table */
+        .table-responsive { overflow-x: auto; width: 100%; border: 1px solid #94a3b8; border-radius: 6px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; }
+        th, td { padding: 7px 9px; border: 1px solid #cbd5e1; text-align: left; }
+        th { background: #e2e8f0; font-weight: 700; color: #0f172a; }
+        .excel-green { color: #15803d; font-weight: 700; background-color: #f0fdf4; text-align: center; }
+        .excel-red { color: #dc2626; font-weight: 700; background-color: #fef2f2; text-align: center; }
+        .excel-center { text-align: center; }
+
+        .row-clickable { cursor: pointer; }
+        .row-clickable:hover { background-color: #f1f5f9; }
+
+        /* News Feed & Notice Styling */
+        .feed-item {
+            padding: 8px 10px; border-left: 3px solid var(--secondary); background: #f8fafc;
+            border-radius: 6px; margin-bottom: 6px; font-size: 12px;
+        }
+        .feed-time { font-size: 10px; color: #64748b; display: block; margin-top: 2px; }
+        .notice-card {
+            background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid var(--warning);
+            padding: 10px; border-radius: 8px; margin-bottom: 8px;
+        }
+
+        /* Modal Popup Design Improvements */
+        .modal {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+            display: none; align-items: center; justify-content: center; z-index: 1000; padding: 15px;
+            backdrop-filter: blur(3px);
+        }
+        .modal-content {
+            background: white; width: 100%; max-width: 450px; border-radius: 16px;
+            padding: 20px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3);
+            animation: modalPop 0.22s ease-out;
+            position: relative;
+        }
+        @keyframes modalPop {
+            0% { transform: scale(0.92); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* Attractive Custom Dialog Styles */
+        .custom-dialog-modal { z-index: 20000; }
+        .custom-dialog-card {
+            background: #ffffff; width: 100%; max-width: 360px; border-radius: 18px;
+            padding: 22px; text-align: center; box-shadow: 0 25px 40px -10px rgba(15, 23, 42, 0.35);
+            animation: modalPop 0.2s ease-out; border: 1px solid #e2e8f0;
+        }
+        .custom-dialog-icon {
+            width: 48px; height: 48px; border-radius: 50%; margin: 0 auto 12px;
+            display: flex; align-items: center; justify-content: center; font-size: 22px;
+            background: #eff6ff; color: var(--primary);
+        }
+        .custom-dialog-icon.danger { background: #fef2f2; color: var(--danger); }
+        .custom-dialog-icon.info { background: #f0fdfa; color: var(--secondary); }
+        .custom-dialog-title { font-size: 16px; font-weight: 700; color: #0f172a; margin-bottom: 6px; }
+        .custom-dialog-msg { font-size: 13px; color: #475569; line-height: 1.5; margin-bottom: 16px; }
+        .custom-dialog-actions { display: flex; gap: 10px; justify-content: center; }
+        .custom-dialog-actions .btn { flex: 1; padding: 9px 12px; font-size: 13px; }
+
+        /* Support & bKash QR Modal */
+        .support-modal-card { max-width: 380px; text-align: center; }
+        .support-close-x {
+            position: absolute; top: 14px; right: 14px; width: 32px; height: 32px;
+            border-radius: 50%; border: none; background: #f1f5f9; color: #334155;
+            font-size: 16px; font-weight: bold; cursor: pointer; display: flex;
+            align-items: center; justify-content: center;
+        }
+        .support-close-x:hover { background: #e2e8f0; }
+        .bkash-qr-frame {
+            margin: 12px auto; padding: 12px; border-radius: 16px;
+            background: linear-gradient(180deg, #fff5f9 0%, #ffffff 100%);
+            border: 2px solid #fbcfe8; max-width: 280px;
+        }
+        .bkash-qr-frame img {
+            width: 100%; max-width: 240px; height: auto; border-radius: 10px;
+            display: block; margin: 0 auto;
+        }
+        .support-email-box {
+            margin-top: 12px; background: #f8fafc; border: 1px solid #cbd5e1;
+            border-radius: 12px; padding: 12px; text-align: center;
+        }
+        .support-email-link {
+            display: inline-block; font-size: 13px; font-weight: 700;
+            color: var(--primary); text-decoration: none; margin: 4px 0 8px;
+            word-break: break-all;
+        }
+
+        /* Bottom Nav */
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; right: 0; background: white;
+            display: flex; border-top: 1px solid var(--border); z-index: 100; height: 60px;
+        }
+        .nav-item {
+            flex: 1; padding: 6px 2px; text-align: center; font-size: 11px;
+            color: #64748b; cursor: pointer; border: none; background: none;
+        }
+        .nav-item.active { color: var(--primary); font-weight: 700; border-top: 3px solid var(--primary); }
+        .nav-icon { font-size: 17px; display: block; margin-bottom: 2px; }
+
+        .section { display: none; }
+        .section.active { display: block; }
+
+        /* Role Visibility Rules */
+        .admin-only { display: none !important; }
+        body.is-admin .admin-only { display: inline-block !important; }
+        .admin-block { display: none !important; }
+        body.is-admin .admin-block { display: block !important; }
+
+        .staff-or-admin { display: none !important; }
+        body.is-admin .staff-or-admin,
+        body.is-editor .staff-or-admin { display: block !important; }
+        .staff-or-admin-inline { display: none !important; }
+        body.is-admin .staff-or-admin-inline,
+        body.is-editor .staff-or-admin-inline { display: inline-block !important; }
+
+        body.is-guardian .hide-for-guardian { display: none !important; }
+        .guardian-only { display: none !important; }
+        body.is-guardian .guardian-only { display: block !important; }
+
+        .student-avatar {
+            width: 34px; height: 34px; border-radius: 50%; object-fit: cover;
+            border: 1.5px solid #cbd5e1; vertical-align: middle; background: #e2e8f0;
+        }
+        .student-photo-preview {
+            width: 72px; height: 72px; border-radius: 50%; object-fit: cover;
+            border: 2px solid var(--primary); display: block; margin: 6px auto; background: #f1f5f9;
+        }
+        .photo-picker-box {
+            border: 1px dashed #94a3b8; background: #f8fafc; border-radius: 10px;
+            padding: 10px; text-align: center; margin-bottom: 10px;
+        }
+
+        #qrcode-box { display: flex; justify-content: center; margin: 12px 0; }
+        #qr-reader video { width: 100% !important; height: auto !important; border-radius: 10px; }
+
+        .att-btn {
+            padding: 4px 8px; border-radius: 6px; border: 1px solid #cbd5e1;
+            font-size: 11px; font-weight: 700; cursor: pointer; background: #fff;
+        }
+        .att-btn.present-active { background: var(--success); color: #fff; border-color: var(--success); }
+        .att-btn.absent-active { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+        .class-filter-row {
+            display: flex; gap: 4px; align-items: center;
+        }
+        .add-class-btn {
+            padding: 4px 8px; font-size: 13px; font-weight: 700; border-radius: 6px;
+            border: none; background: var(--success); color: #fff; cursor: pointer; line-height: 1.2;
+        }
+        .status-pill-active {
+            display: inline-block; padding: 2px 8px; border-radius: 999px;
+            font-size: 11px; font-weight: 700; background: #dcfce7; color: #15803d;
+        }
+        .status-pill-blocked {
+            display: inline-block; padding: 2px 8px; border-radius: 999px;
+            font-size: 11px; font-weight: 700; background: #fee2e2; color: #dc2626;
+        }
+    </style>
+</head>
+<body>
+
+<div id="toast">সফলভাবে সংরক্ষিত হয়েছে!</div>
+
+<!-- Attractive Custom Alert / Confirm / Prompt Dialog -->
+<div id="custom-dialog-modal" class="modal custom-dialog-modal" onclick="handleBackdropDialogClick(event)">
+    <div class="custom-dialog-card" onclick="event.stopPropagation()">
+        <div id="custom-dialog-icon" class="custom-dialog-icon">ℹ️</div>
+        <div id="custom-dialog-title" class="custom-dialog-title">বার্তা</div>
+        <div id="custom-dialog-msg" class="custom-dialog-msg"></div>
+        <div id="custom-dialog-input-wrap" class="form-group" style="display:none; margin-bottom:14px;">
+            <input type="text" id="custom-dialog-input" class="form-control" placeholder="">
+        </div>
+        <div id="custom-dialog-actions" class="custom-dialog-actions"></div>
+    </div>
+</div>
+
+<!-- 14GB Storage Limit Warning & Switch Gmail Modal -->
+<div id="storage-limit-modal" class="modal" style="z-index: 15000;" onclick="closeStorageLimitModal()">
+    <div class="modal-content" onclick="event.stopPropagation()" style="text-align:center;">
+        <div style="font-size:32px; margin-bottom:6px;">⚠️</div>
+        <h3 style="color:var(--danger); font-size:16px; margin-bottom:6px;" data-i18n="storageFullTitle">Google Drive স্টোরেজ প্রায় পূর্ণ (১৪+ GB)!</h3>
+        <p style="font-size:12px; color:#475569; line-height:1.5; margin-bottom:12px;">
+            <span data-i18n="storageFullDesc">আপনার বর্তমান কানেক্ট করা জিমেইলের</span> (<b id="current-gmail-display"></b>) <span data-i18n="storageFullDesc2">স্টোরেজ ১৪ জিবি অতিক্রম করেছে। নতুন ডাটা নিরবচ্ছিন্নভাবে সেভ রাখতে নতুন একটি জিমেইল কানেক্ট করুন।</span>
+        </p>
+        <button class="btn btn-google" onclick="connectNewGmailForStorage()" style="margin-bottom:8px;">
+            <span>🔄 <span data-i18n="connectNewGmail">নতুন Google / Gmail অ্যাকাউন্ট কানেক্ট করুন</span></span>
+        </button>
+        <button class="btn btn-danger btn-sm" style="width:100%;" onclick="closeStorageLimitModal()" data-i18n="later">পরে করব</button>
+    </div>
+</div>
+
+<!-- Support & bKash Donation Modal (Accessible to Admin, Staff & Guardian) -->
+<div id="support-donate-modal" class="modal" style="z-index: 10002;" onclick="closeSupportModal()">
+    <div class="modal-content support-modal-card" onclick="event.stopPropagation()">
+        <button class="support-close-x" onclick="closeSupportModal()" aria-label="বন্ধ করুন">✕</button>
+        <h3 style="color:#be185d; font-size:16px; margin-bottom:4px;" data-i18n="donateSupportTitle">💝 ডোনেট ও সাপোর্ট</h3>
+        <p style="font-size:12px; color:#64748b; margin-bottom:8px;" data-i18n="donateSupportSub">অ্যাডমিন, স্টাফ ও অভিভাবক—সবার জন্য সাপোর্ট ও বিকাশ QR ডোনেট</p>
+
+        <div class="bkash-qr-frame">
+            <img id="bkash-qr-img" src="https://drive.google.com/thumbnail?id=13iWiCatlepZzWuKdCW2TFoBmK10kt-qR&sz=w800" onerror="this.onerror=null; this.src='https://lh3.googleusercontent.com/d/13iWiCatlepZzWuKdCW2TFoBmK10kt-qR=w800';" alt="বিকাশ QR কোড">
+            <div style="font-size:11px; color:#be185d; font-weight:700; margin-top:6px;" data-i18n="scanBkashQr">বিকাশ অ্যাপ দিয়ে QR স্ক্যান করে ডোনেট করুন</div>
+        </div>
+
+        <div class="support-email-box">
+            <div style="font-size:11px; color:#64748b; font-weight:600;" data-i18n="supportEmailLabel">সাপোর্ট / যোগাযোগের জিমেইল:</div>
+            <a id="support-email-anchor" href="mailto:apkmasterpublic@gmail.com" class="support-email-link">apkmasterpublic@gmail.com</a>
+            <div style="display:flex; gap:8px; justify-content:center;">
+                <button class="btn btn-primary btn-sm" style="flex:1;" onclick="copySupportEmail()">📋 <span data-i18n="copyEmail">জিমেইল কপি</span></button>
+                <a href="mailto:apkmasterpublic@gmail.com?subject=School%20Management%20App%20Support" class="btn btn-secondary btn-sm" style="flex:1; text-decoration:none;">✉️ <span data-i18n="sendEmail">জিমেইল পাঠান</span></a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Login Screen -->
+<div id="login-screen" class="overlay">
+    <div class="auth-card">
+        <div style="display:flex; justify-content:flex-end; margin-bottom:6px;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="toggleLanguage()">🌐 <span class="lang-toggle-label">English</span></button>
+        </div>
+        <h2 class="editable-school-name">স্কুল ম্যানেজমেন্ট</h2>
+        <p data-i18n="loginSubtitle">অ্যাডমিন, শিক্ষক/স্টাফ অথবা অভিভাবক লগইন</p>
+
+        <!-- 1. Create New School Button -->
+        <button class="btn btn-success" onclick="openCreateSchoolModal()" style="margin-bottom: 10px;">+ <span data-i18n="createSchoolBtn">নতুন স্কুল তৈরি করুন (Create School)</span></button>
+
+        <!-- 2. Admin Login Toggle Button -->
+        <button class="btn btn-primary" onclick="toggleAdminLoginBox()" style="margin-bottom: 12px;">🔐 <span data-i18n="adminLoginToggle">অ্যাডমিন লগইন (১০০% নির্ভুল তথ্য দিন)</span></button>
+
+        <!-- Collapsible Admin Login Box -->
+        <div id="admin-login-box" style="display:none; border: 1px solid #cbd5e1; background:#f8fafc; padding: 12px; border-radius: 10px; margin-bottom: 12px;">
+            <h4 style="font-size: 13px; color: var(--primary); margin-bottom: 8px; text-align: left;" data-i18n="adminLoginHeader">অ্যাডমিন লগইন (১০০% নির্ভুল তথ্য দিন)</h4>
+            <div class="form-group">
+                <label data-i18n="schoolNameLbl">স্কুলের নাম</label>
+                <input type="text" id="login-school-name" class="form-control" placeholder="স্কুলের হুবহু নাম লিখুন">
+            </div>
+            <div class="form-group">
+                <label data-i18n="schoolAddressLbl">স্কুলের ঠিকানা</label>
+                <input type="text" id="login-school-address" class="form-control" placeholder="স্কুলের ঠিকানা লিখুন">
+            </div>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+                <div class="form-group">
+                    <label data-i18n="postcodeLbl">পোস্ট কোড</label>
+                    <input type="text" id="login-school-postcode" class="form-control" placeholder="যেমন: 1323">
+                </div>
+                <div class="form-group">
+                    <label data-i18n="passwordLbl">পাসওয়ার্ড</label>
+                    <input type="password" id="login-password" class="form-control" placeholder="কমপক্ষে ৮ অক্ষর">
+                </div>
+            </div>
+            <button class="btn btn-primary" onclick="handleAdminLogin()" style="margin-top: 4px; margin-bottom: 6px;" data-i18n="adminEnterBtn">অ্যাডমিন প্রবেশ করুন</button>
+            <button class="btn btn-google btn-sm" style="width:100%;" onclick="restoreSchoolFromGoogleDrive()">☁️ <span data-i18n="restoreFromDrive">Google Drive থেকে স্কুল রিস্টোর করুন</span></button>
+        </div>
+
+        <!-- 3. Guardian / Student Login Box -->
+        <div style="border-top: 1px solid #e2e8f0; padding-top: 12px; margin-bottom: 12px;">
+            <h4 style="font-size: 13px; color: var(--secondary); margin-bottom: 8px; text-align: left;" data-i18n="guardianLoginHeader">👨‍👩‍👧‍👦 অভিভাবক / স্টুডেন্ট লগইন (শুধুমাত্র দেখার জন্য)</h4>
+            <div class="form-group">
+                <label data-i18n="schoolNameUserId">স্কুলের নাম (ইউজার আইডি)</label>
+                <input type="text" id="guardian-school-name" class="form-control" placeholder="স্কুলের নাম লিখুন">
+            </div>
+            <div class="form-group">
+                <label data-i18n="guardianPassLbl">গার্জিয়ান পাসওয়ার্ড</label>
+                <input type="password" id="guardian-password" class="form-control" placeholder="স্কুল থেকে দেওয়া পাসওয়ার্ড দিন">
+            </div>
+            <button class="btn btn-secondary" onclick="handleGuardianLogin()" data-i18n="guardianViewBtn">অভিভাবক হিসেবে দেখুন</button>
+        </div>
+
+        <!-- 4. Staff QR Scan -->
+        <div style="border-top: 1px solid #e2e8f0; padding-top: 10px;">
+            <button class="btn btn-warning" onclick="openQrScannerModal()">📷 <span data-i18n="staffQrScanBtn">QR কোড স্ক্যান করে ঢুকুন (শিক্ষক/স্টাফ)</span></button>
+        </div>
+
+        <p id="login-error" style="color: red; font-size: 12px; margin-top: 8px; margin-bottom: 0;"></p>
+    </div>
+</div>
+
+<!-- Create New School Popup Modal -->
+<div id="create-school-modal" class="modal" style="z-index: 10000;" onclick="closeCreateSchoolModal()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <h3 style="color:var(--primary); margin-bottom: 10px; font-size:16px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px;" data-i18n="createSchoolTitle">নতুন স্কুল অ্যাকাউন্ট তৈরি করুন</h3>
+
+        <!-- Mandatory Personal Google OAuth Connection -->
+        <div style="background:#eff6ff; border:1px solid #bfdbfe; padding:10px; border-radius:10px; margin-bottom:10px;">
+            <label style="font-size:12px; font-weight:700; color:#1e3a8a; display:block; margin-bottom:5px;" data-i18n="connectOwnGmailStep">১. ব্যক্তিগত জিমেইল কানেক্ট করুন (বাধ্যতামূলক) *</label>
+            <p style="font-size:11px; color:#475569; margin-bottom:8px;" data-i18n="connectOwnGmailDesc">আপনার স্কুলের সমস্ত ডাটা আপনার নিজস্ব Google Drive-এ অটো-ব্যাকআপ হবে (ফোনের লোকাল স্টোরেজেও অফলাইনে সেভ থাকবে) এবং অন্য কারো জিমেইল/স্ক্রিপ্টে যাবে না।</p>
+            <button type="button" class="btn btn-google" id="connect-google-btn" onclick="connectGoogleAccountForSchool()">
+                <span>🔗 <span data-i18n="connectGoogleBtn">Google / Gmail কানেক্ট করুন</span></span>
+            </button>
+            <div id="connected-gmail-status" style="font-size:11px; color:var(--success); font-weight:700; margin-top:6px; display:none;"></div>
+        </div>
+
+        <div class="form-group">
+            <label data-i18n="regSchoolName">২. স্কুলের নাম (ইউজার আইডি হিসেবেও ব্যবহৃত হবে) *</label>
+            <input type="text" id="reg-school-name" class="form-control" placeholder="আপনার স্কুলের নাম দিন">
+        </div>
+        <div class="form-group">
+            <label data-i18n="regSchoolAddress">৩. স্কুলের ঠিকানা *</label>
+            <input type="text" id="reg-school-address" class="form-control" placeholder="গ্রাম/এলাকা, থানা, জেলা">
+        </div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+            <div class="form-group">
+                <label data-i18n="regPostcode">৪. পোস্ট কোড *</label>
+                <input type="text" id="reg-school-postcode" class="form-control" placeholder="যেমন: 1323">
+            </div>
+            <div class="form-group">
+                <label data-i18n="regAdminPass">৫. অ্যাডমিন পাসওয়ার্ড *</label>
+                <input type="password" id="reg-admin-password" class="form-control" placeholder="কমপক্ষে ৮ অক্ষর">
+            </div>
+        </div>
+        <div class="form-group">
+            <label data-i18n="regGuardianPass">৬. গার্জিয়ান / স্টুডেন্ট লগইন পাসওয়ার্ড (৪-১০ অক্ষর) *</label>
+            <input type="text" id="reg-guardian-password" class="form-control" placeholder="অভিভাবকদের দেখার জন্য পাসওয়ার্ড সেট করুন">
+        </div>
+
+        <p id="create-school-error" style="color: red; font-size: 12px; margin-bottom: 10px;"></p>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+            <button class="btn btn-success btn-sm" onclick="createNewSchoolAccount()" data-i18n="createSchoolSubmit">স্কুল তৈরি করুন</button>
+            <button class="btn btn-danger btn-sm" onclick="closeCreateSchoolModal()" data-i18n="cancel">বাতিল</button>
+        </div>
+    </div>
+</div>
+
+<!-- Header (Support always visible; QR, Language & Logout inside School Institution Icon) -->
+<header>
+    <div>
+        <h2>
+            <span class="editable-school-name">স্কুল নেম</span>
+            <button class="pencil-btn admin-only" onclick="openSchoolSettingsModal()" title="স্কুলের নাম, ঠিকানা ও পাসওয়ার্ড পরিবর্তন করুন">✏️</button>
+        </h2>
+        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px; margin-top:2px;">
+            <span class="school-badge" id="header-role-badge">ইউজার</span>
+            <button type="button" class="sync-indicator" id="auto-sync-status" onclick="manualSyncNow()" title="ম্যানুয়ালি সিঙ্ক করতে টাচ করুন" style="border:1px solid rgba(255,255,255,0.35); cursor:pointer; font-weight:600;">🔄 অটো সিঙ্ক</button>
+        </div>
+    </div>
+    <div class="header-right-group">
+        <!-- Always visible Support button for Admin, Staff & Guardian -->
+        <button type="button" class="btn btn-support btn-sm" onclick="openSupportModal()" title="ডোনেট ও সাপোর্ট">
+            <span>💝</span>
+            <span data-i18n="supportBtn">সাপোর্ট</span>
+        </button>
+
+        <!-- School Institution Icon Button opening QR Code, Language (BN/EN), Account & Logout -->
+        <button type="button" class="institution-btn" id="institution-menu-btn" onclick="toggleInstitutionMenu(event)" title="প্রতিষ্ঠান মেনু (QR, ভাষা, লগআউট)">
+            🏫
+        </button>
+
+        <div class="institution-dropdown" id="institution-dropdown" onclick="event.stopPropagation()">
+            <button type="button" class="inst-menu-item admin-only" style="display:none;" id="inst-qr-btn" onclick="openQrGeneratorModalFromMenu()">
+                <span><span data-i18n="qrCodeMenu">QR কোড</span></span>
+                <span>📱</span>
+            </button>
+            <button type="button" class="inst-menu-item admin-only" style="display:none;" id="inst-joined-staff-btn" onclick="openJoinedStaffModalFromMenu()">
+                <span><span data-i18n="joinedStaffMenu">QR স্টাফ তালিকা</span></span>
+                <span>🛡️</span>
+            </button>
+            <button type="button" class="inst-menu-item" onclick="toggleLanguage()">
+                <span><span data-i18n="languageMenu">ভাষা</span>: <b id="current-lang-badge">বাংলা</b></span>
+                <span>🌐</span>
+            </button>
+            <button type="button" class="inst-menu-item" onclick="logoutFromMenu()">
+                <span><span data-i18n="logoutMenu">লগআউট</span></span>
+                <span>🚪</span>
+            </button>
+        </div>
+    </div>
+</header>
+
+<div class="container">
+    <!-- 1. DASHBOARD SECTION -->
+    <div id="sec-dashboard" class="section active hide-for-guardian">
+
+        <!-- SUMMARY STATS -->
+        <div class="card">
+            <div class="card-title">
+                <span data-i18n="summaryTitle">আয়-ব্যয় ও ফি সারসংক্ষেপ</span>
+                <span id="connected-gmail-chip" style="font-size:10px; color:#0d9488; font-weight:600;"></span>
+            </div>
+            <div class="stat-grid">
+                <div class="stat-box">
+                    <div class="stat-title" data-i18n="totalStudentsLbl">মোট শিক্ষার্থী</div>
+                    <div class="stat-val" id="stat-total-students" style="color:var(--primary);">০ জন</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-title" data-i18n="totalFeesLbl">মোট বেতন সংগ্রহ</div>
+                    <div class="stat-val" id="stat-total-fees" style="color:var(--success);">৳ ০</div>
+                </div>
+            </div>
+            <div class="stat-grid">
+                <div class="stat-box">
+                    <div class="stat-title" data-i18n="totalFinesLbl">মোট জরিমানা</div>
+                    <div class="stat-val" id="stat-total-fines" style="color:var(--warning);">৳ ০</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-title" data-i18n="cashBalanceLbl">ক্যাশ ব্যালেন্স</div>
+                    <div class="stat-val" id="stat-balance" style="color:var(--primary-dark);">৳ ০</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- INCOME/EXPENSE ENTRY (Admin & Editor Only) -->
+        <div class="card staff-or-admin">
+            <div class="card-title" id="tx-form-title" data-i18n="newTxTitle">নতুন আয় বা ব্যয় এন্ট্রি করুন</div>
+            <input type="hidden" id="edit-tx-id" value="">
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;" class="form-group">
+                <div>
+                    <label data-i18n="txTypeLbl">ধরন</label>
+                    <select id="tx-type" class="form-control">
+                        <option value="income">আয় (+)</option>
+                        <option value="expense">ব্যয় (-)</option>
+                    </select>
+                </div>
+                <div>
+                    <label data-i18n="dateLbl">তারিখ</label>
+                    <input type="date" id="tx-date" class="form-control">
+                </div>
+            </div>
+            <div class="form-group">
+                <label data-i18n="descLbl">বিবরণ</label>
+                <input type="text" id="tx-desc" class="form-control" placeholder="যেমন: বেতন আদায়, চা খরচ">
+            </div>
+            <div class="form-group">
+                <label data-i18n="amountLbl">টাকা</label>
+                <input type="number" id="tx-amount" class="form-control" placeholder="0">
+            </div>
+            <div style="display:grid; grid-template-columns: 1fr auto; gap:8px;">
+                <button class="btn btn-primary" id="tx-save-btn" onclick="saveTransaction()" data-i18n="saveTxBtn">হিসাব সংরক্ষণ করুন</button>
+                <button class="btn btn-warning btn-sm" id="tx-cancel-btn" style="display:none;" onclick="resetTxForm()" data-i18n="cancel">বাতিল</button>
+            </div>
+        </div>
+
+        <!-- RECENT TRANSACTIONS (Latest Always at Top) -->
+        <div class="card">
+            <div class="card-title" data-i18n="recentTxTitle">সাম্প্রতিক লেনদেন (সর্বশেষ উপরে)</div>
+            <p class="staff-or-admin" style="font-size:11px; color:#64748b; margin-bottom:6px;" data-i18n="txLockNote">* নতুন এন্ট্রি ১২ ঘণ্টার মধ্যে এডিট/ডিলিট করা যাবে; এরপর শুধু অ্যাডমিন পারবেন।</p>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                    <tr>
+                        <th data-i18n="colDate">তারিখ</th>
+                        <th data-i18n="colDesc">বিবরণ</th>
+                        <th data-i18n="colType">ধরন</th>
+                        <th data-i18n="colAmount">টাকা</th>
+                        <th class="staff-or-admin-inline" data-i18n="colAction">অ্যাকশন</th>
+                    </tr>
+                    </thead>
+                    <tbody id="tx-table-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. STUDENTS, EXCEL FEE SHEET & STAFF SECTION -->
+    <div id="sec-students" class="section hide-for-guardian">
+        <div class="card">
+            <div class="card-title">
+                <span data-i18n="excelSheetTitle">📊 এক্সেল শিট: ছাত্র-ছাত্রী বেতন, জরিমানা ও হাজিরা</span>
+                <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                    <select id="sheet-month-select" class="form-control" style="width: 100px; padding: 4px;" onchange="renderStudentsTable()">
+                        <option value="0">জানুয়ারি</option>
+                        <option value="1">ফেব্রুয়ারি</option>
+                        <option value="2">মার্চ</option>
+                        <option value="3">এপ্রিল</option>
+                        <option value="4">মে</option>
+                        <option value="5">জুন</option>
+                        <option value="6">জুলাই</option>
+                        <option value="7">আগস্ট</option>
+                        <option value="8">সেপ্টেম্বর</option>
+                        <option value="9">অক্টোবর</option>
+                        <option value="10">নভেম্বর</option>
+                        <option value="11">ডিসেম্বর</option>
+                    </select>
+                    <div class="class-filter-row">
+                        <select id="filter-class" class="form-control" style="width: 105px; padding: 4px;" onchange="renderStudentsTable()">
+                            <option value="প্লে">প্লে</option>
+                            <option value="নার্সারি">নার্সারি</option>
+                            <option value="প্রথম">প্রথম</option>
+                            <option value="দ্বিতীয়">দ্বিতীয়</option>
+                            <option value="তৃতীয়">তৃতীয়</option>
+                            <option value="চতুর্থ">চতুর্থ</option>
+                            <option value="পঞ্চম">পঞ্চম</option>
+                            <option value="ষষ্ঠ">ষষ্ঠ</option>
+                            <option value="সপ্তম" selected>সপ্তম</option>
+                            <option value="অষ্টম">অষ্টম</option>
+                            <option value="নবম">নবম</option>
+                            <option value="দশম">দশম</option>
+                        </select>
+                        <button type="button" class="add-class-btn staff-or-admin-inline" onclick="addCustomClassPrompt()" title="নতুন ক্লাস বা বিভাগ যোগ করুন">+</button>
+                    </div>
+                </div>
+            </div>
+            <button class="btn btn-success btn-sm staff-or-admin-inline" style="margin-bottom:10px;" onclick="openAddStudentModal()">+ <span data-i18n="addStudentBtn">নতুন ছাত্র ভর্তি করুন</span></button>
+            <p style="font-size:11px; color:#64748b; margin-bottom:8px;" data-i18n="sheetHint">
+                * সবুজ সংখ্যা = পরিশোধিত বেতন | লাল সংখ্যা = অনুপস্থিতি জরিমানা। শিক্ষার্থীর লাইনে ক্লিক করে বিস্তারিত বেতন ও জরিমানা দেখুন।
+            </p>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                    <tr>
+                        <th data-i18n="colPhoto">ছবি</th>
+                        <th data-i18n="colRoll">রোল</th>
+                        <th data-i18n="colName">নাম</th>
+                        <th data-i18n="colFee">বেতন (৳)</th>
+                        <th data-i18n="colFine">জরিমানা (৳)</th>
+                        <th data-i18n="colPresent">উপস্থিত (দিন)</th>
+                        <th data-i18n="colAbsent">অনুপস্থিত (দিন)</th>
+                    </tr>
+                    </thead>
+                    <tbody id="students-table-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">
+                <span data-i18n="staffMgmtTitle">শিক্ষক ও স্টাফ ম্যানেজমেন্ট</span>
+                <button class="btn btn-success btn-sm admin-only" onclick="openAddStaffModal()">+ <span data-i18n="addStaffBtn">নতুন শিক্ষক/স্টাফ যুক্ত করুন</span></button>
+            </div>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                    <tr>
+                        <th data-i18n="colName">নাম</th>
+                        <th data-i18n="colDesignation">পদবি</th>
+                        <th data-i18n="colMobile">মোবাইল</th>
+                        <th data-i18n="colSalary">বেতন</th>
+                        <th class="admin-only" data-i18n="colAction">অ্যাকশন</th>
+                    </tr>
+                    </thead>
+                    <tbody id="staff-table-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- QR Joined Staff Control Card (Admin Only) -->
+        <div class="card admin-block" id="qr-joined-staff-card">
+            <div class="card-title">
+                <span>🛡️ <span data-i18n="qrJoinedStaffTitle">QR কোড দিয়ে যুক্ত স্টাফ লিস্ট ও ব্লক নিয়ন্ত্রণ</span></span>
+                <span style="font-size:11px; color:#64748b;" data-i18n="qrJoinedStaffHint">ব্লক করলে ওই ডিভাইস/ইউজার থেকে আর অ্যাক্সেস করতে পারবে না</span>
+            </div>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                    <tr>
+                        <th data-i18n="colJoinedDeviceUser">স্টাফ / ডিভাইস আইডি</th>
+                        <th data-i18n="colJoinedTime">যুক্ত হওয়ার সময়</th>
+                        <th data-i18n="colStatus">অবস্থা</th>
+                        <th data-i18n="colAction">অ্যাকশন</th>
+                    </tr>
+                    </thead>
+                    <tbody id="qr-joined-staff-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. DAILY ROLL CALL & ATTENDANCE SECTION -->
+    <div id="sec-attendance" class="section hide-for-guardian">
+        <div class="card">
+            <div class="card-title">
+                <span data-i18n="dailyAttTitle">📅 দৈনন্দিন রোল কল ও হাজিরা (আজকের তারিখ)</span>
+                <input type="date" id="att-date" class="form-control" style="width: 145px; padding: 4px; background:#f1f5f9; font-weight:700;" readonly title="রিয়েল-টাইম আজকের তারিখ নির্ধারিত">
+            </div>
+            <p style="font-size:11px; color:#475569; margin-bottom:8px;" data-i18n="attRuleNote">
+                * প্রতিদিনকার রোল কল শুধুমাত্র আজকের তারিখেই করা যাবে। স্টাফরা রোল কল বা পরিবর্তনের পর ১ ঘণ্টার মধ্যে সংশোধন করতে পারবেন; এরপর শুধুমাত্র প্রিন্সিপাল (অ্যাডমিন) পরিবর্তন করতে পারবেন।
+            </p>
+
+            <!-- Student Roll Call -->
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; margin-top:6px;">
+                <b style="font-size:13px; color:var(--primary);" data-i18n="studentRollCallHdr">🎓 শিক্ষার্থীদের রোল কল</b>
+                <div class="class-filter-row">
+                    <select id="att-class-filter" class="form-control" style="width: 115px; padding: 4px;" onchange="renderAttendanceSection()">
+                        <option value="প্লে">প্লে</option>
+                        <option value="নার্সারি">নার্সারি</option>
+                        <option value="প্রথম">প্রথম</option>
+                        <option value="দ্বিতীয়">দ্বিতীয়</option>
+                        <option value="তৃতীয়">তৃতীয়</option>
+                        <option value="চতুর্থ">চতুর্থ</option>
+                        <option value="পঞ্চম">পঞ্চম</option>
+                        <option value="ষষ্ঠ">ষষ্ঠ</option>
+                        <option value="সপ্তম" selected>সপ্তম</option>
+                        <option value="অষ্টম">অষ্টম</option>
+                        <option value="নবম">নবম</option>
+                        <option value="দশম">দশম</option>
+                    </select>
+                    <button type="button" class="add-class-btn staff-or-admin-inline" onclick="addCustomClassPrompt()" title="নতুন ক্লাস বা বিভাগ যোগ করুন">+</button>
+                </div>
+            </div>
+            <div class="table-responsive" style="margin-bottom: 16px;">
+                <table>
+                    <thead>
+                    <tr>
+                        <th data-i18n="colRoll">রোল</th>
+                        <th data-i18n="colStudentName">শিক্ষার্থীর নাম</th>
+                        <th data-i18n="colTodayStatus">আজকের অবস্থা</th>
+                        <th class="staff-or-admin-inline" data-i18n="colRollCall">রোল কল</th>
+                    </tr>
+                    </thead>
+                    <tbody id="student-att-body"></tbody>
+                </table>
+            </div>
+
+            <!-- Teacher & Staff Attendance (Admin/Principal Only) -->
+            <div style="margin-bottom:8px;">
+                <b style="font-size:13px; color:var(--secondary);" data-i18n="staffAttHdr">👨‍🏫 শিক্ষক ও স্টাফদের দৈনিক হাজিরা (শুধুমাত্র প্রিন্সিপাল/অ্যাডমিন)</b>
+            </div>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                    <tr>
+                        <th data-i18n="colStaffName">শিক্ষক/স্টাফের নাম</th>
+                        <th data-i18n="colDesignation">পদবি</th>
+                        <th data-i18n="colTodayStatus">আজকের অবস্থা</th>
+                        <th class="admin-only" data-i18n="colAttAdmin">হাজিরা (অ্যাডমিন)</th>
+                    </tr>
+                    </thead>
+                    <tbody id="staff-att-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. DEDICATED NOTICE BOARD SECTION -->
+    <div id="sec-notices" class="section">
+        <!-- Latest Updates & News Feed: ONLY for Admin & Staff/Editor (hidden for Guardian) -->
+        <div class="card hide-for-guardian" id="notice-board-news-card">
+            <div class="card-title">
+                <span>🔔 <span data-i18n="latestFeedInNotice">সর্বশেষ আপডেট ও নিউজ ফিড</span></span>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="manualSyncNow()">🔄 <span data-i18n="syncBtn">সিঙ্ক</span></button>
+            </div>
+            <div id="news-feed-list" style="max-height: 170px; overflow-y: auto;"></div>
+        </div>
+
+        <!-- School Notice Board: Visible to Admin, Staff & Guardian -->
+        <div class="card">
+            <div class="card-title">
+                <span>📢 <span data-i18n="schoolNoticeBoardTitle">স্কুলের নোটিশ বোর্ড (সর্বশেষ নোটিশ উপরে)</span></span>
+                <div style="display:flex; gap:6px; align-items:center;">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="manualSyncNow()">🔄 <span data-i18n="checkUpdatesBtn">আপডেট চেক</span></button>
+                    <button class="btn btn-primary btn-sm admin-only" onclick="openAddNoticeModal()">+ <span data-i18n="publishNoticeBtn">নতুন নোটিশ জারি করুন</span></button>
+                </div>
+            </div>
+            <p class="guardian-only" style="font-size:11px; color:#0d9488; margin-bottom:8px; font-weight:600;" data-i18n="guardianNoticeNote">
+                * অভিভাবক পোর্টাল: এখানে স্কুলের প্রকাশিত সকল সর্বশেষ নোটিশ ও গুরুত্বপূর্ণ নির্দেশনা দেখতে পাবেন।
+            </p>
+            <div id="notices-list"></div>
+        </div>
+    </div>
+</div>
+
+<!-- School Settings Modal (Name, Address, Postcode, Admin Password & Guardian Password) -->
+<div id="school-settings-modal" class="modal" style="z-index: 10003;" onclick="closeSchoolSettingsModal()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <h3 style="color:var(--primary); margin-bottom: 10px; font-size:15px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px;">✏️ স্কুলের তথ্য ও পাসওয়ার্ড পরিবর্তন</h3>
+        <div class="form-group">
+            <label>স্কুলের নাম *</label>
+            <input type="text" id="settings-school-name" class="form-control" placeholder="স্কুলের নাম">
+        </div>
+        <div class="form-group">
+            <label>স্কুলের ঠিকানা *</label>
+            <input type="text" id="settings-school-address" class="form-control" placeholder="স্কুলের ঠিকানা">
+        </div>
+        <div class="form-group">
+            <label>পোস্ট কোড</label>
+            <input type="text" id="settings-school-postcode" class="form-control" placeholder="যেমন: 1323">
+        </div>
+        <div class="form-group">
+            <label>নতুন অ্যাডমিন পাসওয়ার্ড (পরিবর্তন না করলে খালি রাখুন)</label>
+            <input type="password" id="settings-admin-password" class="form-control" placeholder="কমপক্ষে ৮ অক্ষর">
+        </div>
+        <div class="form-group">
+            <label>গার্জিয়ান / স্টুডেন্ট পাসওয়ার্ড (৪-১০ অক্ষর) *</label>
+            <input type="text" id="settings-guardian-password" class="form-control" placeholder="অভিভাবকদের পাসওয়ার্ড">
+        </div>
+        <p id="school-settings-error" style="color:red; font-size:12px; margin-bottom:8px;"></p>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+            <button class="btn btn-success btn-sm" onclick="saveSchoolSettings()">সব তথ্য সেভ করুন</button>
+            <button class="btn btn-danger btn-sm" onclick="closeSchoolSettingsModal()">বাতিল</button>
+        </div>
+    </div>
+</div>
+
+<!-- Add Notice Modal (Admin Only) -->
+<div id="notice-modal" class="modal" onclick="closeNoticeModal()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <h3 style="color:var(--primary); margin-bottom: 10px; font-size:15px;" data-i18n="newNoticeModalTitle">📢 নতুন স্কুল নোটিশ জারি করুন</h3>
+        <div class="form-group">
+            <label data-i18n="noticeTitleLbl">নোটিশের শিরোনাম</label>
+            <input type="text" id="notice-title" class="form-control" placeholder="যেমন: বার্ষিক পরীক্ষার সময়সূচি">
+        </div>
+        <div class="form-group">
+            <label data-i18n="noticeBodyLbl">বিস্তারিত বিবরণ</label>
+            <textarea id="notice-body" class="form-control" rows="4" placeholder="অভিভাবক ও শিক্ষার্থীদের উদ্দেশ্যে নোটিশ লিখুন..."></textarea>
+        </div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+            <button class="btn btn-primary btn-sm" onclick="saveNotice()" data-i18n="publishBtn">নোটিশ প্রকাশ করুন</button>
+            <button class="btn btn-danger btn-sm" onclick="closeNoticeModal()" data-i18n="cancel">বাতিল</button>
+        </div>
+    </div>
+</div>
+
+<!-- Student Detail, Fee/Fine Modal Popup -->
+<div id="student-modal" class="modal" onclick="closeModal()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <div style="display:flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 12px;">
+            <div style="display:flex; align-items:center; gap:8px;">
+                <img id="modal-st-avatar" class="student-avatar" src="" alt="ছবি" style="display:none;">
+                <h3 id="modal-st-title" style="color:var(--primary); font-size:15px; margin:0;">শিক্ষার্থীর তথ্য</h3>
+            </div>
+            <button class="btn btn-primary btn-sm admin-only" onclick="toggleStudentEditForm()" title="তথ্য এডিট করুন" style="padding: 4px 8px;">✏️ <span data-i18n="editBtn">এডিট</span></button>
+        </div>
+
+        <div id="student-edit-box" style="display:none; background:#f1f5f9; padding:10px; border-radius:8px; margin-bottom:12px;">
+            <b style="font-size:12px; color:var(--primary); display:block; margin-bottom:6px;" data-i18n="editStudentInfoHdr">শিক্ষার্থীর তথ্য ও ছবি সংশোধন:</b>
+            <div class="photo-picker-box">
+                <img id="edit-st-photo-preview" class="student-photo-preview" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 24 24' fill='%2394a3b8'><path d='M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'/></svg>" alt="শিক্ষার্থীর ছবি">
+                <input type="file" id="edit-st-camera-input" accept="image/*" capture="environment" style="display:none;" onchange="handleStudentPhotoSelected(event, 'edit')">
+                <input type="file" id="edit-st-gallery-input" accept="image/*" style="display:none;" onchange="handleStudentPhotoSelected(event, 'edit')">
+                <div style="display:flex; gap:6px; justify-content:center; margin-top:6px;">
+                    <button type="button" class="btn btn-primary btn-sm" style="font-size:11px;" onclick="document.getElementById('edit-st-camera-input').click()">📷 ছবি তুলুন</button>
+                    <button type="button" class="btn btn-secondary btn-sm" style="font-size:11px;" onclick="document.getElementById('edit-st-gallery-input').click()">🖼️ গ্যালারি</button>
+                </div>
+            </div>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px;" class="form-group">
+                <div>
+                    <label data-i18n="classLbl">শ্রেণি</label>
+                    <select id="modal-edit-class" class="form-control"></select>
+                </div>
+                <div>
+                    <label data-i18n="colRoll">রোল</label>
+                    <input type="text" id="modal-edit-roll" class="form-control" placeholder="রোল">
+                </div>
+            </div>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px;" class="form-group">
+                <div>
+                    <label data-i18n="colName">নাম</label>
+                    <input type="text" id="modal-edit-name" class="form-control" placeholder="নাম">
+                </div>
+                <div>
+                    <label data-i18n="colMobile">মোবাইল</label>
+                    <input type="tel" id="modal-edit-phone" class="form-control" placeholder="মোবাইল">
+                </div>
+            </div>
+            <div style="display:flex; gap:6px;">
+                <button class="btn btn-primary btn-sm" style="flex:1;" onclick="updateStudentInfo()" data-i18n="saveUpdateBtn">আপডেট সেভ</button>
+                <button class="btn btn-danger btn-sm admin-only" style="flex:1;" onclick="tcOrDeleteStudent()" data-i18n="tcDeleteBtn">টিসি / ডিলিট</button>
+            </div>
+        </div>
+
+        <div id="modal-body" style="font-size:12px; margin-bottom: 12px; max-height: 170px; overflow-y: auto; background:#fafafa; padding:8px; border-radius:6px; border:1px solid #e2e8f0;"></div>
+
+        <!-- Edit ONLY Fee & Fine (Admin & Editor Only) -->
+        <div class="staff-or-admin">
+            <div class="form-group">
+                <label data-i18n="selectMonthLbl">মাস নির্বাচন করুন</label>
+                <select id="edit-month" class="form-control" onchange="onEditMonthChange()">
+                    <option value="0">জানুয়ারি</option>
+                    <option value="1">ফেব্রুয়ারি</option>
+                    <option value="2">মার্চ</option>
+                    <option value="3">এপ্রিল</option>
+                    <option value="4">মে</option>
+                    <option value="5">জুন</option>
+                    <option value="6">জুলাই</option>
+                    <option value="7">আগস্ট</option>
+                    <option value="8">সেপ্টেম্বর</option>
+                    <option value="9">অক্টোবর</option>
+                    <option value="10">নভেম্বর</option>
+                    <option value="11">ডিসেম্বর</option>
+                </select>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;" class="form-group">
+                <div>
+                    <label data-i18n="feeTakaLbl">বেতন (টাকা)</label>
+                    <input type="number" id="edit-fee-val" class="form-control" placeholder="যেমন: 500">
+                </div>
+                <div>
+                    <label data-i18n="fineTakaLbl">জরিমানা (টাকা)</label>
+                    <input type="number" id="edit-fine-val" class="form-control" placeholder="যেমন: 50">
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+                <button class="btn btn-success btn-sm" onclick="saveStudentData()" data-i18n="saveFeeFineBtn">বেতন ও জরিমানা সেভ করুন</button>
+                <button class="btn btn-danger btn-sm" onclick="closeModal()" data-i18n="closeBtn">বন্ধ করুন</button>
+            </div>
+        </div>
+        <div id="guardian-modal-close-wrap" style="display:none;">
+            <button class="btn btn-primary btn-sm" style="width:100%;" onclick="closeModal()" data-i18n="closeBtn">বন্ধ করুন</button>
+        </div>
+    </div>
+</div>
+
+<!-- Add New Student Modal -->
+<div id="add-student-modal" class="modal" onclick="closeAddStudentModal()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <h3 style="color:var(--primary); margin-bottom: 10px; font-size:15px;" data-i18n="addStudentTitle">নতুন ছাত্র ভর্তি</h3>
+        <div class="photo-picker-box">
+            <label style="font-size:12px; font-weight:700; color:#334155; display:block;" data-i18n="addPhotoOpt">শিক্ষার্থীর ছবি যুক্ত করুন (ঐচ্ছিক)</label>
+            <img id="new-st-photo-preview" class="student-photo-preview" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 24 24' fill='%2394a3b8'><path d='M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'/></svg>" alt="প্রিভিউ">
+            <input type="file" id="new-st-camera-input" accept="image/*" capture="environment" style="display:none;" onchange="handleStudentPhotoSelected(event, 'new')">
+            <input type="file" id="new-st-gallery-input" accept="image/*" style="display:none;" onchange="handleStudentPhotoSelected(event, 'new')">
+            <div style="display:flex; gap:8px; justify-content:center; margin-top:6px;">
+                <button type="button" class="btn btn-primary btn-sm" style="font-size:11px;" onclick="document.getElementById('new-st-camera-input').click()">📷 সরাসরি ছবি তুলুন</button>
+                <button type="button" class="btn btn-secondary btn-sm" style="font-size:11px;" onclick="document.getElementById('new-st-gallery-input').click()">🖼️ গ্যালারি থেকে দিন</button>
+            </div>
+        </div>
+        <div class="form-group">
+            <label data-i18n="classLbl">শ্রেণি</label>
+            <select id="new-st-class" class="form-control"></select>
+        </div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;" class="form-group">
+            <div>
+                <label data-i18n="rollNoLbl">রোল নম্বর</label>
+                <input type="number" id="new-st-roll" class="form-control" placeholder="রোল">
+            </div>
+            <div>
+                <label data-i18n="colMobile">মোবাইল</label>
+                <input type="tel" id="new-st-phone" class="form-control" placeholder="মোবাইল">
+            </div>
+        </div>
+        <div class="form-group">
+            <label data-i18n="studentFullNameLbl">শিক্ষার্থীর নাম</label>
+            <input type="text" id="new-st-name" class="form-control" placeholder="পূর্ণ নাম">
+        </div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+            <button class="btn btn-success btn-sm" onclick="saveNewStudent()" data-i18n="admitBtn">ভর্তি করুন</button>
+            <button class="btn btn-danger btn-sm" onclick="closeAddStudentModal()" data-i18n="cancel">বাতিল</button>
+        </div>
+    </div>
+</div>
+
+<!-- Add/Edit Staff Modal -->
+<div id="staff-modal" class="modal" onclick="closeStaffModal()">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <h3 style="color:var(--primary); margin-bottom: 10px; font-size:15px;" id="staff-modal-title" data-i18n="addStaffBtn">নতুন শিক্ষক/স্টাফ যুক্ত করুন</h3>
+        <input type="hidden" id="edit-staff-id" value="">
+        <div class="form-group">
+            <label data-i18n="colName">নাম</label>
+            <input type="text" id="staff-name" class="form-control" placeholder="শিক্ষক/স্টাফের নাম">
+        </div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;" class="form-group">
+            <div>
+                <label data-i18n="colDesignation">পদবি</label>
+                <select id="staff-cat" class="form-control">
+                    <option value="হেড স্যার">হেড স্যার</option>
+                    <option value="সহকারী শিক্ষক">সহকারী শিক্ষক</option>
+                    <option value="অফিস সহকারী">অফিস সহকারী</option>
+                    <option value="পিওন / বুয়া">পিওন / বুয়া</option>
+                </select>
+            </div>
+            <div>
+                <label data-i18n="mobileNoLbl">মোবাইল নম্বর</label>
+                <input type="tel" id="staff-phone" class="form-control" placeholder="017XXXXXXXX">
+            </div>
+        </div>
+        <div class="form-group">
+            <label data-i18n="monthlySalaryLbl">মাসিক বেতন (৳)</label>
+            <input type="number" id="staff-salary" class="form-control" placeholder="0">
+        </div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+            <button class="btn btn-success btn-sm" onclick="saveStaff()" data-i18n="saveBtn">সংরক্ষণ করুন</button>
+            <button class="btn btn-danger btn-sm" onclick="closeStaffModal()" data-i18n="cancel">বাতিল</button>
+        </div>
+    </div>
+</div>
+
+<!-- QR Generator Modal (Admin Only) -->
+<div id="qr-gen-modal" class="modal" onclick="closeQrGeneratorModal()">
+    <div class="modal-content" style="text-align:center;" onclick="event.stopPropagation()">
+        <h3 style="color:var(--primary); margin-bottom: 8px; font-size:15px;" data-i18n="qrGenTitle">শিক্ষক / স্টাফ অ্যাক্সেস QR কোড</h3>
+        <p style="font-size:12px; color:#64748b;" data-i18n="qrGenDesc">শিক্ষক বা স্টাফদের এই QR কোড স্ক্যান করতে বলুন। তারা এডিটর হিসেবে যুক্ত হবেন এবং লগআউট বাটনে ক্লিক করে বের হতে পারবেন।</p>
+        <div id="qrcode-box"></div>
+        <p id="qr-school-info" style="font-size:12px; font-weight:600; margin-bottom:10px;"></p>
+        <button class="btn btn-danger btn-sm" onclick="closeQrGeneratorModal()" data-i18n="closeBtn">বন্ধ করুন</button>
+    </div>
+</div>
+
+<!-- QR Scanner Modal -->
+<div id="qr-scan-modal" class="modal" style="z-index: 10001;" onclick="closeQrScannerModal()">
+    <div class="modal-content" style="text-align:center;" onclick="event.stopPropagation()">
+        <h3 style="color:var(--primary); margin-bottom: 8px; font-size:15px;" data-i18n="qrScanTitle">QR কোড স্ক্যান করুন</h3>
+        <div id="qr-reader" style="width:100%; min-height:220px; margin-bottom:10px; background:#0f172a; border-radius:10px; overflow:hidden;"></div>
+        <p id="qr-scan-status" style="font-size:12px; color:#475569; margin-bottom:10px;">ক্যামেরা চালু হচ্ছে...</p>
+
+        <div style="margin-bottom: 10px;">
+            <input type="file" id="qr-file-input" accept="image/*" style="display:none;" onchange="scanQrFromFile(event)">
+            <button class="btn btn-primary btn-sm" style="width:100%; margin-bottom:6px;" onclick="document.getElementById('qr-file-input').click()">🖼️ গ্যালারি থেকে QR ছবি সিলেক্ট করুন</button>
+        </div>
+
+        <button class="btn btn-danger btn-sm" style="width:100%;" onclick="closeQrScannerModal()" data-i18n="closeBtn">বন্ধ করুন</button>
+    </div>
+</div>
+
+<!-- Bottom Navigation (4 Tabs) -->
+<nav class="bottom-nav" id="main-bottom-nav">
+    <button class="nav-item active hide-for-guardian" id="nav-dashboard" onclick="switchTab('dashboard', this)"><span class="nav-icon">📊</span><span data-i18n="navDashboard">ড্যাশবোর্ড</span></button>
+    <button class="nav-item hide-for-guardian" id="nav-students" onclick="switchTab('students', this)"><span class="nav-icon">🎓</span><span data-i18n="navStudents">ছাত্র-ছাত্রী ও স্টাফ</span></button>
+    <button class="nav-item hide-for-guardian" id="nav-attendance" onclick="switchTab('attendance', this)"><span class="nav-icon">📋</span><span data-i18n="navAttendance">দৈনন্দিন হাজিরা</span></button>
+    <button class="nav-item" id="nav-notices" onclick="switchTab('notices', this)"><span class="nav-icon">📢</span><span data-i18n="navNotices">নোটিশ বোর্ড</span></button>
+</nav>
+
+<script>
+    const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
+    const ONE_HOUR_MS = 60 * 60 * 1000;
+    const FOURTEEN_GB_BYTES = 14 * 1024 * 1024 * 1024;
+    const GOOGLE_CLIENT_ID = '675924241199-js5vnc28n0ulp89itb40k3hvjli5q3pt.apps.googleusercontent.com';
+    const GOOGLE_SCOPES = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.metadata.readonly https://www.googleapis.com/auth/userinfo.email';
+    const DRIVE_FILE_NAME = 'School_Management_Cloud_DB.json';
+
+    const SUPPORT_EMAIL = 'apkmasterpublic@gmail.com';
+    const BKASH_DRIVE_FILE_ID = '13iWiCatlepZzWuKdCW2TFoBmK10kt-qR';
+    const DEFAULT_AVATAR_SVG = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 24 24' fill='%2394a3b8'><path d='M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'/></svg>";
+    const DEFAULT_CLASSES = ['প্লে', 'নার্সারি', 'প্রথম', 'দ্বিতীয়', 'তৃতীয়', 'চতুর্থ', 'পঞ্চম', 'ষষ্ঠ', 'সপ্তম', 'অষ্টম', 'নবম', 'দশম'];
+    const DEVICE_TOKEN_KEY = 'school_staff_device_token_v1';
+
+    function getOrCreateStaffDeviceToken() {
+        let token = localStorage.getItem(DEVICE_TOKEN_KEY);
+        if (!token) {
+            token = 'dev_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+            localStorage.setItem(DEVICE_TOKEN_KEY, token);
+        }
+        return token;
+    }
+
+    // Bilingual Dictionary (Default: Bengali 'bn', Toggleable to English 'en')
+    const UI_TEXT = {
+        bn: {
+            supportBtn: "সাপোর্ট",
+            qrCodeMenu: "QR কোড",
+            joinedStaffMenu: "QR স্টাফ তালিকা",
+            languageMenu: "ভাষা",
+            logoutMenu: "লগআউট",
+            loginSubtitle: "অ্যাডমিন, শিক্ষক/স্টাফ অথবা অভিভাবক লগইন",
+            createSchoolBtn: "নতুন স্কুল তৈরি করুন (Create School)",
+            adminLoginToggle: "অ্যাডমিন লগইন (১০০% নির্ভুল তথ্য দিন)",
+            adminLoginHeader: "অ্যাডমিন লগইন (১০০% নির্ভুল তথ্য দিন)",
+            schoolNameLbl: "স্কুলের নাম",
+            schoolAddressLbl: "স্কুলের ঠিকানা",
+            postcodeLbl: "পোস্ট কোড",
+            passwordLbl: "পাসওয়ার্ড",
+            adminEnterBtn: "অ্যাডমিন প্রবেশ করুন",
+            restoreFromDrive: "Google Drive থেকে স্কুল রিস্টোর করুন",
+            guardianLoginHeader: "👨‍👩‍👧‍👦 অভিভাবক / স্টুডেন্ট লগইন (শুধুমাত্র দেখার জন্য)",
+            schoolNameUserId: "স্কুলের নাম (ইউজার আইডি)",
+            guardianPassLbl: "গার্জিয়ান পাসওয়ার্ড",
+            guardianViewBtn: "অভিভাবক হিসেবে দেখুন",
+            staffQrScanBtn: "QR কোড স্ক্যান করে ঢুকুন (শিক্ষক/স্টাফ)",
+            createSchoolTitle: "নতুন স্কুল অ্যাকাউন্ট তৈরি করুন",
+            connectOwnGmailStep: "১. ব্যক্তিগত জিমেইল কানেক্ট করুন (বাধ্যতামূলক) *",
+            connectOwnGmailDesc: "আপনার স্কুলের সমস্ত ডাটা আপনার নিজস্ব Google Drive-এ অটো-ব্যাকআপ হবে (ফোনের লোকাল স্টোরেজেও অফলাইনে সেভ থাকবে) এবং অন্য কারো জিমেইল/স্ক্রিপ্টে যাবে না।",
+            connectGoogleBtn: "Google / Gmail কানেক্ট করুন",
+            regSchoolName: "২. স্কুলের নাম (ইউজার আইডি হিসেবেও ব্যবহৃত হবে) *",
+            regSchoolAddress: "৩. স্কুলের ঠিকানা *",
+            regPostcode: "৪. পোস্ট কোড *",
+            regAdminPass: "৫. অ্যাডমিন পাসওয়ার্ড *",
+            regGuardianPass: "৬. গার্জিয়ান / স্টুডেন্ট লগইন পাসওয়ার্ড (৪-১০ অক্ষর) *",
+            createSchoolSubmit: "স্কুল তৈরি করুন",
+            cancel: "বাতিল",
+            summaryTitle: "আয়-ব্যয় ও ফি সারসংক্ষেপ",
+            totalStudentsLbl: "মোট শিক্ষার্থী",
+            totalFeesLbl: "মোট বেতন সংগ্রহ",
+            totalFinesLbl: "মোট জরিমানা",
+            cashBalanceLbl: "ক্যাশ ব্যালেন্স",
+            newTxTitle: "নতুন আয় বা ব্যয় এন্ট্রি করুন",
+            txTypeLbl: "ধরন",
+            dateLbl: "তারিখ",
+            descLbl: "বিবরণ",
+            amountLbl: "টাকা",
+            saveTxBtn: "হিসাব সংরক্ষণ করুন",
+            recentTxTitle: "সাম্প্রতিক লেনদেন (সর্বশেষ উপরে)",
+            txLockNote: "* নতুন এন্ট্রি ১২ ঘণ্টার মধ্যে এডিট/ডিলিট করা যাবে; এরপর শুধু অ্যাডমিন পারবেন।",
+            colDate: "তারিখ",
+            colDesc: "বিবরণ",
+            colType: "ধরন",
+            colAmount: "টাকা",
+            colAction: "অ্যাকশন",
+            excelSheetTitle: "📊 এক্সেল শিট: ছাত্র-ছাত্রী বেতন, জরিমানা ও হাজিরা",
+            addStudentBtn: "নতুন ছাত্র ভর্তি করুন",
+            sheetHint: "* সবুজ সংখ্যা = পরিশোধিত বেতন | লাল সংখ্যা = অনুপস্থিতি জরিমানা। শিক্ষার্থীর লাইনে ক্লিক করে বিস্তারিত বেতন ও জরিমানা দেখুন।",
+            colPhoto: "ছবি",
+            colRoll: "রোল",
+            colName: "নাম",
+            colFee: "বেতন (৳)",
+            colFine: "জরিমানা (৳)",
+            colPresent: "উপস্থিত (দিন)",
+            colAbsent: "অনুপস্থিত (দিন)",
+            staffMgmtTitle: "শিক্ষক ও স্টাফ ম্যানেজমেন্ট",
+            addStaffBtn: "নতুন শিক্ষক/স্টাফ যুক্ত করুন",
+            colDesignation: "পদবি",
+            colMobile: "মোবাইল",
+            colSalary: "বেতন",
+            qrJoinedStaffTitle: "QR কোড দিয়ে যুক্ত স্টাফ লিস্ট ও ব্লক নিয়ন্ত্রণ",
+            qrJoinedStaffHint: "ব্লক করলে ওই ডিভাইস/ইউজার থেকে আর অ্যাক্সেস করতে পারবে না",
+            colJoinedDeviceUser: "স্টাফ / ডিভাইস আইডি",
+            colJoinedTime: "যুক্ত হওয়ার সময়",
+            colStatus: "অবস্থা",
+            dailyAttTitle: "📅 দৈনন্দিন রোল কল ও হাজিরা (আজকের তারিখ)",
+            attRuleNote: "* প্রতিদিনকার রোল কল শুধুমাত্র আজকের তারিখেই করা যাবে। স্টাফরা রোল কল বা পরিবর্তনের পর ১ ঘণ্টার মধ্যে সংশোধন করতে পারবেন; এরপর শুধুমাত্র প্রিন্সিপাল (অ্যাডমিন) পরিবর্তন করতে পারবেন।",
+            studentRollCallHdr: "🎓 শিক্ষার্থীদের রোল কল",
+            colStudentName: "শিক্ষার্থীর নাম",
+            colTodayStatus: "আজকের অবস্থা",
+            colRollCall: "রোল কল",
+            staffAttHdr: "👨‍🏫 শিক্ষক ও স্টাফদের দৈনিক হাজিরা (শুধুমাত্র প্রিন্সিপাল/অ্যাডমিন)",
+            colStaffName: "শিক্ষক/স্টাফের নাম",
+            colAttAdmin: "হাজিরা (অ্যাডমিন)",
+            latestFeedInNotice: "সর্বশেষ আপডেট ও নিউজ ফিড",
+            syncBtn: "সিঙ্ক",
+            schoolNoticeBoardTitle: "স্কুলের নোটিশ বোর্ড (সর্বশেষ নোটিশ উপরে)",
+            checkUpdatesBtn: "আপডেট চেক",
+            publishNoticeBtn: "নতুন নোটিশ জারি করুন",
+            guardianNoticeNote: "* অভিভাবক পোর্টাল: এখানে স্কুলের প্রকাশিত সকল সর্বশেষ নোটিশ ও গুরুত্বপূর্ণ নির্দেশনা দেখতে পাবেন।",
+            newNoticeModalTitle: "📢 নতুন স্কুল নোটিশ জারি করুন",
+            noticeTitleLbl: "নোটিশের শিরোনাম",
+            noticeBodyLbl: "বিস্তারিত বিবরণ",
+            publishBtn: "নোটিশ প্রকাশ করুন",
+            editBtn: "এডিট",
+            editStudentInfoHdr: "শিক্ষার্থীর তথ্য ও ছবি সংশোধন:",
+            classLbl: "শ্রেণি",
+            saveUpdateBtn: "আপডেট সেভ",
+            tcDeleteBtn: "টিসি / ডিলিট",
+            selectMonthLbl: "মাস নির্বাচন করুন",
+            feeTakaLbl: "বেতন (টাকা)",
+            fineTakaLbl: "জরিমানা (টাকা)",
+            saveFeeFineBtn: "বেতন ও জরিমানা সেভ করুন",
+            closeBtn: "বন্ধ করুন",
+            addStudentTitle: "নতুন ছাত্র ভর্তি",
+            addPhotoOpt: "শিক্ষার্থীর ছবি যুক্ত করুন (ঐচ্ছিক)",
+            rollNoLbl: "রোল নম্বর",
+            studentFullNameLbl: "শিক্ষার্থীর নাম",
+            admitBtn: "ভর্তি করুন",
+            mobileNoLbl: "মোবাইল নম্বর",
+            monthlySalaryLbl: "মাসিক বেতন (৳)",
+            saveBtn: "সংরক্ষণ করুন",
+            qrGenTitle: "শিক্ষক / স্টাফ অ্যাক্সেস QR কোড",
+            qrGenDesc: "শিক্ষক বা স্টাফদের এই QR কোড স্ক্যান করতে বলুন। তারা এডিটর হিসেবে যুক্ত হবেন এবং লগআউট বাটনে ক্লিক করে বের হতে পারবেন।",
+            qrScanTitle: "QR কোড স্ক্যান করুন",
+            navDashboard: "ড্যাশবোর্ড",
+            navStudents: "ছাত্র-ছাত্রী ও স্টাফ",
+            navAttendance: "দৈনন্দিন হাজিরা",
+            navNotices: "নোটিশ বোর্ড",
+            donateSupportTitle: "💝 ডোনেট ও সাপোর্ট",
+            donateSupportSub: "অ্যাডমিন, স্টাফ ও অভিভাবক—সবার জন্য সাপোর্ট ও বিকাশ QR ডোনেট",
+            scanBkashQr: "বিকাশ অ্যাপ দিয়ে QR স্ক্যান করে ডোনেট করুন",
+            supportEmailLabel: "সাপোর্ট / যোগাযোগের জিমেইল:",
+            copyEmail: "জিমেইল কপি",
+            sendEmail: "জিমেইল পাঠান",
+            storageFullTitle: "Google Drive স্টোরেজ প্রায় পূর্ণ (১৪+ GB)!",
+            storageFullDesc: "আপনার বর্তমান কানেক্ট করা জিমেইলের",
+            storageFullDesc2: "স্টোরেজ ১৪ জিবি অতিক্রম করেছে। নতুন ডাটা নিরবচ্ছিন্নভাবে সেভ রাখতে নতুন একটি জিমেইল কানেক্ট করুন।",
+            connectNewGmail: "নতুন Google / Gmail অ্যাকাউন্ট কানেক্ট করুন",
+            later: "পরে করব"
+        },
+        en: {
+            supportBtn: "Support",
+            qrCodeMenu: "QR Code",
+            joinedStaffMenu: "QR Staff List",
+            languageMenu: "Language",
+            logoutMenu: "Logout",
+            loginSubtitle: "Admin, Teacher/Staff or Guardian Login",
+            createSchoolBtn: "Create New School",
+            adminLoginToggle: "Admin Login (Enter 100% Exact Info)",
+            adminLoginHeader: "Admin Login (Enter 100% Exact Info)",
+            schoolNameLbl: "School Name",
+            schoolAddressLbl: "School Address",
+            postcodeLbl: "Post Code",
+            passwordLbl: "Password",
+            adminEnterBtn: "Enter as Admin",
+            restoreFromDrive: "Restore School from Google Drive",
+            guardianLoginHeader: "👨‍👩‍👧‍👦 Guardian / Student Login (View Only)",
+            schoolNameUserId: "School Name (User ID)",
+            guardianPassLbl: "Guardian Password",
+            guardianViewBtn: "View as Guardian",
+            staffQrScanBtn: "Scan QR Code to Join (Teacher/Staff)",
+            createSchoolTitle: "Create New School Account",
+            connectOwnGmailStep: "1. Connect Personal Gmail (Required) *",
+            connectOwnGmailDesc: "All school data auto-backs up to your own Google Drive (saved offline in phone Local Storage too) and never goes to anyone else's Gmail/script.",
+            connectGoogleBtn: "Connect Google / Gmail",
+            regSchoolName: "2. School Name (Used as User ID) *",
+            regSchoolAddress: "3. School Address *",
+            regPostcode: "4. Post Code *",
+            regAdminPass: "5. Admin Password *",
+            regGuardianPass: "6. Guardian / Student Login Password (4-10 chars) *",
+            createSchoolSubmit: "Create School",
+            cancel: "Cancel",
+            summaryTitle: "Income, Expense & Fee Summary",
+            totalStudentsLbl: "Total Students",
+            totalFeesLbl: "Total Fees Collected",
+            totalFinesLbl: "Total Fines",
+            cashBalanceLbl: "Cash Balance",
+            newTxTitle: "Add New Income or Expense",
+            txTypeLbl: "Type",
+            dateLbl: "Date",
+            descLbl: "Description",
+            amountLbl: "Amount",
+            saveTxBtn: "Save Entry",
+            recentTxTitle: "Recent Transactions (Latest on Top)",
+            txLockNote: "* New entries can be edited/deleted within 12 hours; only Admin can after that.",
+            colDate: "Date",
+            colDesc: "Description",
+            colType: "Type",
+            colAmount: "Amount",
+            colAction: "Action",
+            excelSheetTitle: "📊 Excel Sheet: Student Fee, Fine & Attendance",
+            addStudentBtn: "Admit New Student",
+            sheetHint: "* Green = Paid Fee | Red = Absence Fine. Tap a student row to view/update fee and fine.",
+            colPhoto: "Photo",
+            colRoll: "Roll",
+            colName: "Name",
+            colFee: "Fee (৳)",
+            colFine: "Fine (৳)",
+            colPresent: "Present (Days)",
+            colAbsent: "Absent (Days)",
+            staffMgmtTitle: "Teachers & Staff Management",
+            addStaffBtn: "Add Teacher/Staff",
+            colDesignation: "Role",
+            colMobile: "Mobile",
+            colSalary: "Salary",
+            qrJoinedStaffTitle: "QR Joined Staff List & Block Control",
+            qrJoinedStaffHint: "Blocking prevents access from that device/user",
+            colJoinedDeviceUser: "Staff / Device ID",
+            colJoinedTime: "Joined Time",
+            colStatus: "Status",
+            dailyAttTitle: "📅 Daily Roll Call & Attendance (Today)",
+            attRuleNote: "* Daily roll call works for today only. Staff can edit within 1 hour of marking/change; Principal (Admin) can edit anytime.",
+            studentRollCallHdr: "🎓 Student Roll Call",
+            colStudentName: "Student Name",
+            colTodayStatus: "Today's Status",
+            colRollCall: "Roll Call",
+            staffAttHdr: "👨‍🏫 Teacher & Staff Daily Attendance (Principal/Admin Only)",
+            colStaffName: "Teacher/Staff Name",
+            colAttAdmin: "Attendance (Admin)",
+            latestFeedInNotice: "Latest Updates & News Feed",
+            syncBtn: "Sync",
+            schoolNoticeBoardTitle: "School Notice Board (Latest on Top)",
+            checkUpdatesBtn: "Check Updates",
+            publishNoticeBtn: "Publish New Notice",
+            guardianNoticeNote: "* Guardian Portal: View all latest school notices and announcements here.",
+            newNoticeModalTitle: "📢 Publish New School Notice",
+            noticeTitleLbl: "Notice Title",
+            noticeBodyLbl: "Details",
+            publishBtn: "Publish Notice",
+            editBtn: "Edit",
+            editStudentInfoHdr: "Edit Student Info & Photo:",
+            classLbl: "Class",
+            saveUpdateBtn: "Save Update",
+            tcDeleteBtn: "TC / Delete",
+            selectMonthLbl: "Select Month",
+            feeTakaLbl: "Fee (BDT)",
+            fineTakaLbl: "Fine (BDT)",
+            saveFeeFineBtn: "Save Fee & Fine",
+            closeBtn: "Close",
+            addStudentTitle: "Admit New Student",
+            addPhotoOpt: "Add Student Photo (Optional)",
+            rollNoLbl: "Roll Number",
+            studentFullNameLbl: "Student Full Name",
+            admitBtn: "Admit Student",
+            mobileNoLbl: "Mobile Number",
+            monthlySalaryLbl: "Monthly Salary (৳)",
+            saveBtn: "Save",
+            qrGenTitle: "Teacher / Staff Access QR Code",
+            qrGenDesc: "Ask teachers or staff to scan this QR code. They join as Editor and can log out anytime.",
+            qrScanTitle: "Scan QR Code",
+            navDashboard: "Dashboard",
+            navStudents: "Students & Staff",
+            navAttendance: "Attendance",
+            navNotices: "Notice Board",
+            donateSupportTitle: "💝 Donate & Support",
+            donateSupportSub: "Support & bKash QR donation for Admin, Staff & Guardians",
+            scanBkashQr: "Scan QR with bKash app to donate",
+            supportEmailLabel: "Support / Contact Gmail:",
+            copyEmail: "Copy Gmail",
+            sendEmail: "Send Gmail",
+            storageFullTitle: "Google Drive Storage Almost Full (14+ GB)!",
+            storageFullDesc: "Your currently connected Gmail",
+            storageFullDesc2: "exceeded 14 GB. Connect a new Gmail account to keep saving data smoothly.",
+            connectNewGmail: "Connect New Google / Gmail Account",
+            later: "Later"
+        }
+    };
+
+    const LANG_KEY = 'school_app_lang_v1';
+    let currentLang = localStorage.getItem(LANG_KEY) || 'bn'; // Default Bengali
+
+    function applyLanguageUI() {
+        const dict = UI_TEXT[currentLang] || UI_TEXT.bn;
+        document.documentElement.lang = currentLang;
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+            const key = el.getAttribute('data-i18n');
+            if (dict[key]) {
+                el.innerText = dict[key];
+            }
+        });
+        const badge = document.getElementById('current-lang-badge');
+        if (badge) badge.innerText = currentLang === 'bn' ? 'বাংলা' : 'English';
+        document.querySelectorAll('.lang-toggle-label').forEach(lbl => {
+            lbl.innerText = currentLang === 'bn' ? 'English' : 'বাংলা';
+        });
+    }
+
+    function toggleLanguage() {
+        currentLang = currentLang === 'bn' ? 'en' : 'bn';
+        localStorage.setItem(LANG_KEY, currentLang);
+        applyLanguageUI();
+        closeInstitutionMenu();
+        if (schoolApp) {
+            refreshUI();
+            applyRoleBadgeText();
+        }
+        showToast(currentLang === 'bn' ? 'ভাষা বাংলায় পরিবর্তন করা হয়েছে' : 'Language switched to English');
+    }
+
+    function toggleInstitutionMenu(event) {
+        if (event) event.stopPropagation();
+        const dd = document.getElementById('institution-dropdown');
+        const qrBtn = document.getElementById('inst-qr-btn');
+        const joinedStaffBtn = document.getElementById('inst-joined-staff-btn');
+        if (qrBtn) {
+            qrBtn.style.display = (currentRole === 'admin') ? 'flex' : 'none';
+        }
+        if (joinedStaffBtn) {
+            joinedStaffBtn.style.display = (currentRole === 'admin') ? 'flex' : 'none';
+        }
+        dd.classList.toggle('open');
+    }
+
+    function closeInstitutionMenu() {
+        const dd = document.getElementById('institution-dropdown');
+        if (dd) dd.classList.remove('open');
+    }
+
+    document.addEventListener('click', () => {
+        closeInstitutionMenu();
+    });
+
+    function openQrGeneratorModalFromMenu() {
+        closeInstitutionMenu();
+        openQrGeneratorModal();
+    }
+
+    function openJoinedStaffModalFromMenu() {
+        closeInstitutionMenu();
+        switchTab('students', document.getElementById('nav-students'));
+        setTimeout(() => {
+            const card = document.getElementById('qr-joined-staff-card');
+            if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 120);
+    }
+
+    function logoutFromMenu() {
+        closeInstitutionMenu();
+        logout();
+    }
+
+    function renderBkashQrImage() {
+        const img = document.getElementById('bkash-qr-img');
+        if (!img) return;
+        const primaryUrl = `https://drive.google.com/thumbnail?id=${BKASH_DRIVE_FILE_ID}&sz=w800`;
+        if (img.src !== primaryUrl) {
+            img.src = primaryUrl;
+        }
+    }
+
+    function openSupportModal() {
+        closeInstitutionMenu();
+        renderBkashQrImage();
+        document.getElementById('support-donate-modal').style.display = 'flex';
+    }
+
+    function closeSupportModal() {
+        document.getElementById('support-donate-modal').style.display = 'none';
+    }
+
+    function copySupportEmail() {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(SUPPORT_EMAIL).then(() => {
+                showToast('জিমেইল কপি হয়েছে: ' + SUPPORT_EMAIL);
+            }).catch(() => fallbackCopyText(SUPPORT_EMAIL));
+        } else {
+            fallbackCopyText(SUPPORT_EMAIL);
+        }
+    }
+
+    function fallbackCopyText(text) {
+        const tempInput = document.createElement('input');
+        tempInput.value = text;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        try {
+            document.execCommand('copy');
+            showToast('জিমেইল কপি হয়েছে: ' + text);
+        } catch (e) {
+            showToast(text);
+        }
+        document.body.removeChild(tempInput);
+    }
+
+    let dialogResolver = null;
+    let dialogDismissible = true;
+
+    function showCustomDialog({
+        title = 'বার্তা',
+        message = '',
+        type = 'info',
+        confirmText = 'ঠিক আছে',
+        cancelText = 'বাতিল',
+        showCancel = false,
+        defaultValue = '',
+        placeholder = '',
+        dismissible = true
+    }) {
+        return new Promise((resolve) => {
+            dialogResolver = resolve;
+            dialogDismissible = dismissible;
+
+            const modal = document.getElementById('custom-dialog-modal');
+            const iconEl = document.getElementById('custom-dialog-icon');
+            const titleEl = document.getElementById('custom-dialog-title');
+            const msgEl = document.getElementById('custom-dialog-msg');
+            const inputWrap = document.getElementById('custom-dialog-input-wrap');
+            const inputEl = document.getElementById('custom-dialog-input');
+            const actionsEl = document.getElementById('custom-dialog-actions');
+
+            iconEl.className = 'custom-dialog-icon';
+            if (type === 'danger') {
+                iconEl.classList.add('danger');
+                iconEl.innerText = '🗑️';
+            } else if (type === 'prompt') {
+                iconEl.classList.add('info');
+                iconEl.innerText = '✏️';
+            } else {
+                iconEl.classList.add('info');
+                iconEl.innerText = '✨';
+            }
+
+            titleEl.innerText = title;
+            msgEl.innerText = message;
+
+            if (type === 'prompt') {
+                inputWrap.style.display = 'block';
+                inputEl.value = defaultValue || '';
+                inputEl.placeholder = placeholder || '';
+            } else {
+                inputWrap.style.display = 'none';
+                inputEl.value = '';
+            }
+
+            actionsEl.innerHTML = '';
+            if (showCancel) {
+                const cancelBtn = document.createElement('button');
+                cancelBtn.className = 'btn btn-danger';
+                cancelBtn.style.background = '#e2e8f0';
+                cancelBtn.style.color = '#1e293b';
+                cancelBtn.innerText = cancelText;
+                cancelBtn.onclick = () => finishCustomDialog(type === 'prompt' ? null : false);
+                actionsEl.appendChild(cancelBtn);
+            }
+
+            const confirmBtn = document.createElement('button');
+            confirmBtn.className = type === 'danger' ? 'btn btn-danger' : 'btn btn-primary';
+            confirmBtn.innerText = confirmText;
+            confirmBtn.onclick = () => {
+                if (type === 'prompt') {
+                    finishCustomDialog(inputEl.value);
+                } else {
+                    finishCustomDialog(true);
+                }
+            };
+            actionsEl.appendChild(confirmBtn);
+
+            modal.style.display = 'flex';
+            if (type === 'prompt') {
+                setTimeout(() => inputEl.focus(), 60);
+            }
+        });
+    }
+
+    function finishCustomDialog(result) {
+        const modal = document.getElementById('custom-dialog-modal');
+        modal.style.display = 'none';
+        const resolver = dialogResolver;
+        dialogResolver = null;
+        if (resolver) resolver(result);
+    }
+
+    function handleBackdropDialogClick(event) {
+        if (event.target.id === 'custom-dialog-modal' && dialogDismissible) {
+            finishCustomDialog(false);
+        }
+    }
+
+    // ==========================================
+    // GOOGLE OAUTH 2.0 & PERSONAL GOOGLE DRIVE DB
+    // ==========================================
+    let tempConnectedGoogle = null;
+    let googleTokenClient = null;
+    let googleAuthPurpose = 'create';
+
+    function initGoogleOAuthClient() {
+        if (typeof google !== 'undefined' && google.accounts && google.accounts.oauth2 && !googleTokenClient) {
+            googleTokenClient = google.accounts.oauth2.initTokenClient({
+                client_id: GOOGLE_CLIENT_ID,
+                scope: GOOGLE_SCOPES,
+                callback: async (tokenResponse) => {
+                    if (tokenResponse && tokenResponse.access_token) {
+                        const accessToken = tokenResponse.access_token;
+                        const userInfo = await fetchGoogleUserEmail(accessToken);
+                        const email = userInfo.email || 'Connected Gmail';
+
+                        if (googleAuthPurpose === 'create') {
+                            tempConnectedGoogle = { email, accessToken };
+                            const statusEl = document.getElementById('connected-gmail-status');
+                            statusEl.style.display = 'block';
+                            statusEl.innerText = `✅ কানেক্টেড জিমেইল: ${email}`;
+                            document.getElementById('connect-google-btn').innerHTML = `<span>✅ ${email} (পরিবর্তন করতে ক্লিক করুন)</span>`;
+                            showToast('Google অ্যাকাউন্ট সফলভাবে কানেক্ট হয়েছে!');
+                        } else if (googleAuthPurpose === 'switch_storage' && schoolApp) {
+                            if (!schoolApp.previousGmails) schoolApp.previousGmails = [];
+                            if (schoolApp.activeGmail && !schoolApp.previousGmails.includes(schoolApp.activeGmail)) {
+                                schoolApp.previousGmails.push(schoolApp.activeGmail);
+                            }
+                            schoolApp.activeGmail = email;
+                            schoolApp.googleAccessToken = accessToken;
+                            schoolApp.driveFileId = null;
+                            closeStorageLimitModal();
+                            addNewsFeedItem(`নতুন স্টোরেজ জিমেইল (${email}) যুক্ত করা হয়েছে। পুরানো সব ডাটা সংরক্ষিত আছে।`);
+                            saveDB();
+                            refreshUI();
+                            showToast(`নতুন জিমেইল (${email}) যুক্ত হয়েছে!`);
+                        } else if (googleAuthPurpose === 'restore') {
+                            await fetchAndRestoreFromDrive(accessToken, email);
+                        } else if (googleAuthPurpose === 'refresh' && schoolApp) {
+                            schoolApp.googleAccessToken = accessToken;
+                            schoolApp.activeGmail = email;
+                            saveAllSchoolsDB();
+                            syncToPersonalGoogleDrive();
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    async function fetchGoogleUserEmail(token) {
+        try {
+            const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            return await res.json();
+        } catch (e) {
+            return { email: '' };
+        }
+    }
+
+    function connectGoogleAccountForSchool() {
+        initGoogleOAuthClient();
+        if (!googleTokenClient) {
+            showToast('Google লগইন লোড হচ্ছে, কয়েক সেকেন্ড পর আবার ক্লিক করুন।');
+            return;
+        }
+        googleAuthPurpose = 'create';
+        googleTokenClient.requestAccessToken({ prompt: 'consent select_account' });
+    }
+
+    function connectNewGmailForStorage() {
+        initGoogleOAuthClient();
+        if (!googleTokenClient) {
+            showToast('Google লগইন লোড হচ্ছে, আবার চেষ্টা করুন।');
+            return;
+        }
+        googleAuthPurpose = 'switch_storage';
+        googleTokenClient.requestAccessToken({ prompt: 'consent select_account' });
+    }
+
+    function restoreSchoolFromGoogleDrive() {
+        initGoogleOAuthClient();
+        if (!googleTokenClient) {
+            showToast('Google লগইন লোড হচ্ছে, আবার চেষ্টা করুন।');
+            return;
+        }
+        googleAuthPurpose = 'restore';
+        googleTokenClient.requestAccessToken({ prompt: 'consent select_account' });
+    }
+
+    async function fetchAndRestoreFromDrive(token, email) {
+        const errEl = document.getElementById('login-error');
+        errEl.style.color = '#0d9488';
+        errEl.innerText = 'Google Drive থেকে স্কুলের ডাটা খোঁজা হচ্ছে...';
+        try {
+            const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
+            const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            const searchData = await searchRes.json();
+            if (searchData.files && searchData.files.length > 0) {
+                const fileId = searchData.files[0].id;
+                const fileRes = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+                    headers: { Authorization: `Bearer ${token}` }
+                });
+                const schoolData = await fileRes.json();
+                if (schoolData && schoolData.schoolId) {
+                    schoolData.googleAccessToken = token;
+                    schoolData.activeGmail = email;
+                    schoolData.driveFileId = fileId;
+                    schoolApp = normalizeSchoolData(schoolData);
+                    allSchoolsDB[schoolApp.schoolId] = schoolApp;
+                    saveAllSchoolsDB();
+
+                    currentRole = 'admin';
+                    activeSession = { schoolId: schoolApp.schoolId, role: 'admin', loggedInAt: Date.now() };
+                    localStorage.setItem(SESSION_KEY, JSON.stringify(activeSession));
+                    applyRoleClasses();
+                    errEl.innerText = '';
+                    initApp();
+                    showToast(`${schoolApp.schoolName} সফলভাবে রিস্টোর হয়েছে!`);
+                    return;
+                }
+            }
+            errEl.style.color = 'red';
+            errEl.innerText = 'এই জিমেইলের Google Drive-এ কোনো স্কুল ডাটা পাওয়া যায়নি।';
+        } catch (e) {
+            errEl.style.color = 'red';
+            errEl.innerText = 'Google Drive থেকে ডাটা আনতে সমস্যা হয়েছে।';
+        }
+    }
+
+    function closeStorageLimitModal() {
+        document.getElementById('storage-limit-modal').style.display = 'none';
+    }
+
+    async function checkGoogleDriveStorageQuota(accessToken) {
+        if (!accessToken) return;
+        try {
+            const res = await fetch('https://www.googleapis.com/drive/v3/about?fields=storageQuota,user', {
+                headers: { Authorization: `Bearer ${accessToken}` }
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data && data.storageQuota && data.storageQuota.usage) {
+                const usedBytes = parseInt(data.storageQuota.usage, 10);
+                if (usedBytes >= FOURTEEN_GB_BYTES && currentRole === 'admin') {
+                    document.getElementById('current-gmail-display').innerText = schoolApp.activeGmail || (data.user && data.user.emailAddress) || '';
+                    document.getElementById('storage-limit-modal').style.display = 'flex';
+                }
+            }
+        } catch (e) {
+            console.warn('Drive quota check skipped:', e);
+        }
+    }
+
+    let isSyncingNow = false;
+    let autoSyncIntervalId = null;
+
+    function mergeRemoteSchoolData(localData, remoteData) {
+        if (!remoteData || !remoteData.schoolId) return localData;
+        if (!localData) return normalizeSchoolData(remoteData);
+        const localTime = localData.lastActive || 0;
+        const remoteTime = remoteData.lastActive || 0;
+        if (remoteTime > localTime) {
+            const preservedToken = localData.googleAccessToken || remoteData.googleAccessToken || '';
+            const preservedDriveId = localData.driveFileId || remoteData.driveFileId || null;
+            const merged = normalizeSchoolData(remoteData);
+            merged.googleAccessToken = preservedToken;
+            merged.driveFileId = preservedDriveId;
+            return merged;
+        }
+        return localData;
+    }
+
+    async function pullLatestFromPersonalGoogleDrive(silent = true) {
+        if (!schoolApp || !navigator.onLine) return false;
+        try {
+            const freshAll = JSON.parse(localStorage.getItem(DB_KEY)) || {};
+            if (freshAll[schoolApp.schoolId]) {
+                const freshLocal = normalizeSchoolData(freshAll[schoolApp.schoolId]);
+                if ((freshLocal.lastActive || 0) > (schoolApp.lastActive || 0)) {
+                    const tok = schoolApp.googleAccessToken || freshLocal.googleAccessToken;
+                    schoolApp = freshLocal;
+                    schoolApp.googleAccessToken = tok;
+                    refreshUI();
+                }
+            }
+        } catch (e) {}
+
+        const token = schoolApp.googleAccessToken;
+        if (!token) return false;
+
+        try {
+            let fileId = schoolApp.driveFileId;
+            if (!fileId) {
+                const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
+                const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)`, {
+                    headers: { Authorization: `Bearer ${token}` }
+                });
+                if (searchRes.ok) {
+                    const searchData = await searchRes.json();
+                    if (searchData.files && searchData.files.length > 0) {
+                        fileId = searchData.files[0].id;
+                        schoolApp.driveFileId = fileId;
+                    }
+                }
+            }
+            if (fileId) {
+                const fileRes = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+                    headers: { Authorization: `Bearer ${token}` }
+                });
+                if (fileRes.ok) {
+                    const remoteData = await fileRes.json();
+                    if (remoteData && remoteData.schoolId === schoolApp.schoolId) {
+                        const prevActive = schoolApp.lastActive || 0;
+                        schoolApp = mergeRemoteSchoolData(schoolApp, remoteData);
+                        allSchoolsDB[schoolApp.schoolId] = schoolApp;
+                        saveAllSchoolsDB();
+                        if ((schoolApp.lastActive || 0) > prevActive) {
+                            applySchoolNameUI();
+                            refreshUI();
+                            if (!silent) showToast('নতুন আপডেট সিঙ্ক হয়েছে!');
+                        }
+                        return true;
+                    }
+                }
+            }
+        } catch (e) {
+            console.warn('Pull sync error:', e);
+        }
+        return false;
+    }
+
+    async function syncToPersonalGoogleDrive(isManual = false) {
+        if (!schoolApp) return;
+        const syncBadge = document.getElementById('auto-sync-status');
+
+        if (!navigator.onLine) {
+            if (syncBadge) syncBadge.innerText = '⚡ অফলাইন সেভড';
+            if (isManual) showToast('ইন্টারনেট সংযোগ নেই, লোকাল স্টোরেজে সেভ করা আছে।');
+            return;
+        }
+
+        if (isSyncingNow) return;
+        isSyncingNow = true;
+        if (syncBadge) syncBadge.innerText = '🔄 সিঙ্ক হচ্ছে...';
+
+        try {
+            await pullLatestFromPersonalGoogleDrive(true);
+
+            const token = schoolApp.googleAccessToken;
+            if (!token) {
+                allSchoolsDB[schoolApp.schoolId] = schoolApp;
+                saveAllSchoolsDB();
+                if (syncBadge) syncBadge.innerText = '🔄 অটো সিঙ্ক';
+                if (isManual) {
+                    refreshUI();
+                    showToast('লোকাল ডাটা সিঙ্ক ও রিফ্রেশ হয়েছে!');
+                }
+                isSyncingNow = false;
+                return;
+            }
+
+            await checkGoogleDriveStorageQuota(token);
+
+            const payload = JSON.stringify(schoolApp);
+            let fileId = schoolApp.driveFileId;
+
+            if (!fileId) {
+                const q = encodeURIComponent(`name='${DRIVE_FILE_NAME}' and trashed=false`);
+                const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
+                    headers: { Authorization: `Bearer ${token}` }
+                });
+                if (searchRes.ok) {
+                    const searchData = await searchRes.json();
+                    if (searchData.files && searchData.files.length > 0) {
+                        fileId = searchData.files[0].id;
+                        schoolApp.driveFileId = fileId;
+                    }
+                }
+            }
+
+            if (fileId) {
+                const updateRes = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
+                    method: 'PATCH',
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: payload
+                });
+                if (updateRes.ok) {
+                    if (syncBadge) syncBadge.innerText = '✅ সিঙ্ক সম্পন্ন';
+                    if (isManual) showToast('✅ সম্পূর্ণ ডাটা সিঙ্ক ও আপডেট হয়েছে!');
+                } else if (updateRes.status === 401 && isManual && currentRole === 'admin') {
+                    initGoogleOAuthClient();
+                    if (googleTokenClient) {
+                        googleAuthPurpose = 'refresh';
+                        googleTokenClient.requestAccessToken({ prompt: '' });
+                    }
+                } else {
+                    if (syncBadge) syncBadge.innerText = '🔄 অটো সিঙ্ক';
+                }
+            } else {
+                const metadata = { name: DRIVE_FILE_NAME, mimeType: 'application/json' };
+                const form = new FormData();
+                form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+                form.append('file', new Blob([payload], { type: 'application/json' }));
+
+                const createRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+                    method: 'POST',
+                    headers: { Authorization: `Bearer ${token}` },
+                    body: form
+                });
+                if (createRes.ok) {
+                    const created = await createRes.json();
+                    schoolApp.driveFileId = created.id;
+                    allSchoolsDB[schoolApp.schoolId] = schoolApp;
+                    saveAllSchoolsDB();
+                    if (syncBadge) syncBadge.innerText = '✅ সিঙ্ক সম্পন্ন';
+                    if (isManual) showToast('✅ আপনার নিজস্ব Google Drive-এ সিঙ্ক সম্পন্ন হয়েছে!');
+                }
+            }
+        } catch (err) {
+            if (syncBadge) syncBadge.innerText = '🔄 অটো সিঙ্ক';
+            if (isManual) showToast('সিঙ্ক সম্পন্ন হয়েছে (লোকাল আপডেট)');
+        } finally {
+            isSyncingNow = false;
+        }
+    }
+
+    async function manualSyncNow() {
+        if (!schoolApp) return;
+        showToast('🔄 সিঙ্ক শুরু হয়েছে...');
+        await syncToPersonalGoogleDrive(true);
+        refreshUI();
+    }
+
+    function startAutoSyncEngine() {
+        if (autoSyncIntervalId) clearInterval(autoSyncIntervalId);
+        autoSyncIntervalId = setInterval(async () => {
+            if (!schoolApp) return;
+            await pullLatestFromPersonalGoogleDrive(true);
+            const attInput = document.getElementById('att-date');
+            const realToday = getTodayDateString();
+            if (attInput && attInput.value !== realToday) {
+                attInput.value = realToday;
+                renderAttendanceSection();
+            }
+        }, 15000);
+    }
+
+    window.addEventListener('online', () => {
+        showToast('🌐 ইন্টারনেট সংযোগ এসেছে — অটো সিঙ্ক চলছে...');
+        if (schoolApp) syncToPersonalGoogleDrive(false);
+    });
+
+    window.addEventListener('offline', () => {
+        const syncBadge = document.getElementById('auto-sync-status');
+        if (syncBadge) syncBadge.innerText = '⚡ অফলাইন লোকাল সেভ';
+    });
+
+    window.addEventListener('storage', (e) => {
+        if (e.key === DB_KEY && schoolApp) {
+            try {
+                const updatedAll = JSON.parse(e.newValue || '{}');
+                if (updatedAll[schoolApp.schoolId]) {
+                    const tok = schoolApp.googleAccessToken;
+                    schoolApp = normalizeSchoolData(updatedAll[schoolApp.schoolId]);
+                    if (tok && !schoolApp.googleAccessToken) schoolApp.googleAccessToken = tok;
+                    applySchoolNameUI();
+                    refreshUI();
+                }
+            } catch (err) {}
+        }
+    });
+
+    // ==========================================
+    // LOCAL & MULTI-ROLE DATABASE MANAGEMENT
+    // ==========================================
+    const DB_KEY = 'multi_schools_db_v4';
+    const SESSION_KEY = 'active_school_session_v4';
+
+    let allSchoolsDB = JSON.parse(localStorage.getItem(DB_KEY)) || {};
+    let activeSession = JSON.parse(localStorage.getItem(SESSION_KEY)) || null;
+
+    let schoolApp = null;
+    let currentRole = null; // 'admin' | 'editor' | 'guardian'
+    let selectedStudentId = null;
+    let html5QrScanner = null;
+
+    function getTodayDateString() {
+        const d = new Date();
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        const todayStr = getTodayDateString();
+        document.getElementById('tx-date').value = todayStr;
+        document.getElementById('att-date').value = todayStr;
+        document.getElementById('sheet-month-select').value = String(new Date().getMonth());
+        populateClassDropdowns(DEFAULT_CLASSES);
+        applyLanguageUI();
+        renderBkashQrImage();
+        setTimeout(initGoogleOAuthClient, 800);
+
+        if (activeSession && activeSession.schoolId && allSchoolsDB[activeSession.schoolId]) {
+            schoolApp = normalizeSchoolData(allSchoolsDB[activeSession.schoolId]);
+            currentRole = activeSession.role || 'admin';
+            if (currentRole === 'editor' && isStaffDeviceOrUserBlocked(schoolApp, activeSession.deviceToken)) {
+                localStorage.removeItem(SESSION_KEY);
+                activeSession = null;
+                currentRole = null;
+                schoolApp = null;
+                showToast('আপনার স্টাফ QR অ্যাক্সেস অ্যাডমিন কর্তৃক ব্লক করা হয়েছে।');
+            } else {
+                applyRoleClasses();
+                initApp();
+            }
+        }
+    });
+
+    function normalizeSchoolData(raw) {
+        const classes = Array.isArray(raw.classes) && raw.classes.length > 0
+            ? [...raw.classes]
+            : [...DEFAULT_CLASSES];
+        return {
+            schoolId: raw.schoolId,
+            schoolName: raw.schoolName || 'স্কুল নেম',
+            schoolAddress: raw.schoolAddress || '',
+            schoolPostcode: raw.schoolPostcode || '',
+            adminPassword: raw.adminPassword || '',
+            guardianPassword: raw.guardianPassword || '1234',
+            activeGmail: raw.activeGmail || '',
+            previousGmails: Array.isArray(raw.previousGmails) ? raw.previousGmails : [],
+            googleAccessToken: raw.googleAccessToken || '',
+            driveFileId: raw.driveFileId || null,
+            lastActive: raw.lastActive || Date.now(),
+            classes: classes,
+            students: Array.isArray(raw.students) ? raw.students : [],
+            transactions: Array.isArray(raw.transactions) ? raw.transactions : [],
+            staff: Array.isArray(raw.staff) ? raw.staff : [],
+            qrStaffUsers: Array.isArray(raw.qrStaffUsers) ? raw.qrStaffUsers : [],
+            blockedQrTokens: Array.isArray(raw.blockedQrTokens) ? raw.blockedQrTokens : [],
+            notices: Array.isArray(raw.notices) ? raw.notices : [],
+            newsFeed: Array.isArray(raw.newsFeed) ? raw.newsFeed : [],
+            attendance: raw.attendance || {}
+        };
+    }
+
+    function getAllAvailableClasses() {
+        const base = (schoolApp && Array.isArray(schoolApp.classes) && schoolApp.classes.length > 0)
+            ? schoolApp.classes
+            : DEFAULT_CLASSES;
+        const fromStudents = (schoolApp && Array.isArray(schoolApp.students))
+            ? schoolApp.students.map(s => s.class).filter(Boolean)
+            : [];
+        const merged = [...base];
+        fromStudents.forEach(c => {
+            if (!merged.includes(c)) merged.push(c);
+        });
+        return merged;
+    }
+
+    function populateClassDropdowns(classes) {
+        const list = (Array.isArray(classes) && classes.length > 0) ? classes : DEFAULT_CLASSES;
+        const ids = ['filter-class', 'att-class-filter', 'new-st-class', 'modal-edit-class'];
+        ids.forEach(id => {
+            const sel = document.getElementById(id);
+            if (!sel) return;
+            const prevVal = sel.value;
+            sel.innerHTML = '';
+            list.forEach(clsName => {
+                const opt = document.createElement('option');
+                opt.value = clsName;
+                opt.textContent = clsName;
+                sel.appendChild(opt);
+            });
+            if (prevVal && list.includes(prevVal)) {
+                sel.value = prevVal;
+            } else if (list.includes('সপ্তম')) {
+                sel.value = 'সপ্তম';
+            } else if (list.length > 0) {
+                sel.value = list[0];
+            }
+        });
+    }
+
+    async function addCustomClassPrompt() {
+        if (!schoolApp || currentRole === 'guardian') return;
+        const inputClass = await showCustomDialog({
+            title: 'নতুন ক্লাস বা বিভাগ যোগ করুন',
+            message: 'যেকোনো ক্লাস বা ক্যাটাগরির নাম লিখুন (যেমন: মাদ্রাসা, আইএলটিএস ক্লাস, একাদশ, হিফজ ইত্যাদি):',
+            type: 'prompt',
+            defaultValue: '',
+            placeholder: 'যেমন: মাদ্রাসা বা আইএলটিএস ক্লাস',
+            confirmText: 'যোগ করুন',
+            cancelText: 'বাতিল',
+            showCancel: true
+        });
+        if (!inputClass || !inputClass.trim()) return;
+        const cleanName = inputClass.trim();
+        if (!Array.isArray(schoolApp.classes)) schoolApp.classes = [...DEFAULT_CLASSES];
+        if (!schoolApp.classes.includes(cleanName)) {
+            schoolApp.classes.push(cleanName);
+            addNewsFeedItem(`নতুন শ্রেণি/ক্লাস যোগ করা হয়েছে: "${cleanName}"`);
+            saveDB();
+        }
+        populateClassDropdowns(getAllAvailableClasses());
+        const filterClassEl = document.getElementById('filter-class');
+        const attClassEl = document.getElementById('att-class-filter');
+        const newStClassEl = document.getElementById('new-st-class');
+        if (filterClassEl) filterClassEl.value = cleanName;
+        if (attClassEl) attClassEl.value = cleanName;
+        if (newStClassEl) newStClassEl.value = cleanName;
+        renderStudentsTable();
+        renderAttendanceSection();
+        showToast(`"${cleanName}" ক্লাস যুক্ত হয়েছে!`);
+    }
+
+    function isStaffDeviceOrUserBlocked(schoolObj, token) {
+        if (!schoolObj || !token) return false;
+        const blockedList = Array.isArray(schoolObj.blockedQrTokens) ? schoolObj.blockedQrTokens : [];
+        if (blockedList.includes(token)) return true;
+        const users = Array.isArray(schoolObj.qrStaffUsers) ? schoolObj.qrStaffUsers : [];
+        const matched = users.find(u => u.token === token);
+        return Boolean(matched && matched.blocked);
+    }
+
+    function registerOrUpdateQrStaffJoin(schoolObj, token) {
+        if (!schoolObj || !token) return;
+        if (!Array.isArray(schoolObj.qrStaffUsers)) schoolObj.qrStaffUsers = [];
+        const nowLabel = new Date().toLocaleString('bn-BD', {
+            year: 'numeric', month: 'short', day: 'numeric',
+            hour: '2-digit', minute: '2-digit'
+        });
+        const existing = schoolObj.qrStaffUsers.find(u => u.token === token);
+        if (existing) {
+            existing.lastJoinedAt = nowLabel;
+            existing.lastSeenTimestamp = Date.now();
+        } else {
+            const indexNum = schoolObj.qrStaffUsers.length + 1;
+            schoolObj.qrStaffUsers.push({
+                id: 'qrs_' + Date.now() + '_' + indexNum,
+                token: token,
+                label: `QR স্টাফ #${indexNum} (${token.slice(-5).toUpperCase()})`,
+                joinedAt: nowLabel,
+                lastJoinedAt: nowLabel,
+                lastSeenTimestamp: Date.now(),
+                blocked: false
+            });
+        }
+    }
+
+    function renderQrJoinedStaffTable() {
+        const tbody = document.getElementById('qr-joined-staff-body');
+        if (!tbody || !schoolApp) return;
+        tbody.innerHTML = '';
+        const list = Array.isArray(schoolApp.qrStaffUsers) ? schoolApp.qrStaffUsers : [];
+        const blockedTokens = Array.isArray(schoolApp.blockedQrTokens) ? schoolApp.blockedQrTokens : [];
+
+        if (list.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#64748b;">এখনো কোনো স্টাফ QR কোড স্ক্যান করে যুক্ত হননি</td></tr>`;
+            return;
+        }
+
+        list.forEach(item => {
+            const isBlocked = Boolean(item.blocked || blockedTokens.includes(item.token));
+            const statusHtml = isBlocked
+                ? `<span class="status-pill-blocked">ব্লকড</span>`
+                : `<span class="status-pill-active">সক্রিয়</span>`;
+            const btnHtml = isBlocked
+                ? `<button type="button" class="btn btn-success btn-sm" onclick="toggleBlockQrStaff('${item.token}', false)">আনব্লক</button>`
+                : `<button type="button" class="btn btn-danger btn-sm" onclick="toggleBlockQrStaff('${item.token}', true)">ব্লক করুন</button>`;
+
+            tbody.innerHTML += `
+                <tr>
+                    <td><b>${item.label || item.token}</b></td>
+                    <td>${item.lastJoinedAt || item.joinedAt || '-'}</td>
+                    <td>${statusHtml}</td>
+                    <td>${btnHtml}</td>
+                </tr>
+            `;
+        });
+    }
+
+    async function toggleBlockQrStaff(token, shouldBlock) {
+        if (currentRole !== 'admin' || !schoolApp || !token) return;
+        if (!Array.isArray(schoolApp.qrStaffUsers)) schoolApp.qrStaffUsers = [];
+        if (!Array.isArray(schoolApp.blockedQrTokens)) schoolApp.blockedQrTokens = [];
+
+        const target = schoolApp.qrStaffUsers.find(u => u.token === token);
+        const labelText = target ? target.label : token;
+
+        const confirmed = await showCustomDialog({
+            title: shouldBlock ? 'স্টাফ ব্লক করবেন?' : 'স্টাফ আনব্লক করবেন?',
+            message: shouldBlock
+                ? `"${labelText}"-কে ব্লক করলে ওই ডিভাইস/ইউজার থেকে আর লগইন বা ব্যবহার করতে পারবে না।`
+                : `"${labelText}"-কে আবার সক্রিয় (আনব্লক) করতে চান?`,
+            type: shouldBlock ? 'danger' : 'info',
+            confirmText: shouldBlock ? 'হ্যাঁ, ব্লক করুন' : 'হ্যাঁ, আনব্লক করুন',
+            cancelText: 'বাতিল',
+            showCancel: true
+        });
+
+        if (!confirmed) return;
+
+        if (target) target.blocked = shouldBlock;
+        if (shouldBlock) {
+            if (!schoolApp.blockedQrTokens.includes(token)) schoolApp.blockedQrTokens.push(token);
+            addNewsFeedItem(`QR স্টাফ ব্লক করা হয়েছে: ${labelText}`);
+        } else {
+            schoolApp.blockedQrTokens = schoolApp.blockedQrTokens.filter(t => t !== token);
+            addNewsFeedItem(`QR স্টাফ আনব্লক করা হয়েছে: ${labelText}`);
+        }
+
+        saveDB();
+        renderQrJoinedStaffTable();
+        showToast(shouldBlock ? 'স্টাফ সফলভাবে ব্লক করা হয়েছে!' : 'স্টাফ আনব্লক করা হয়েছে!');
+    }
+
+    function openSchoolSettingsModal() {
+        if (currentRole !== 'admin' || !schoolApp) return;
+        document.getElementById('settings-school-name').value = schoolApp.schoolName || '';
+        document.getElementById('settings-school-address').value = schoolApp.schoolAddress || '';
+        document.getElementById('settings-school-postcode').value = schoolApp.schoolPostcode || '';
+        document.getElementById('settings-admin-password').value = '';
+        document.getElementById('settings-guardian-password').value = schoolApp.guardianPassword || '';
+        document.getElementById('school-settings-error').innerText = '';
+        document.getElementById('school-settings-modal').style.display = 'flex';
+    }
+
+    function closeSchoolSettingsModal() {
+        document.getElementById('school-settings-modal').style.display = 'none';
+    }
+
+    function saveSchoolSettings() {
+        if (currentRole !== 'admin' || !schoolApp) return;
+        const newName = document.getElementById('settings-school-name').value.trim();
+        const newAddress = document.getElementById('settings-school-address').value.trim();
+        const newPostcode = document.getElementById('settings-school-postcode').value.trim();
+        const newAdminPass = document.getElementById('settings-admin-password').value;
+        const newGuardianPass = document.getElementById('settings-guardian-password').value.trim();
+        const errEl = document.getElementById('school-settings-error');
+
+        if (!newName || !newAddress || !newGuardianPass) {
+            errEl.innerText = 'স্কুলের নাম, ঠিকানা এবং গার্জিয়ান পাসওয়ার্ড পূরণ করুন।';
+            return;
+        }
+        if (newAdminPass && newAdminPass.length < 8) {
+            errEl.innerText = 'নতুন অ্যাডমিন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।';
+            return;
+        }
+        if (newGuardianPass.length < 4 || newGuardianPass.length > 10) {
+            errEl.innerText = 'গার্জিয়ান পাসওয়ার্ড ৪ থেকে ১০ অক্ষরের মধ্যে হতে হবে।';
+            return;
+        }
+
+        schoolApp.schoolName = newName;
+        schoolApp.schoolAddress = newAddress;
+        schoolApp.schoolPostcode = newPostcode;
+        if (newAdminPass) {
+            schoolApp.adminPassword = newAdminPass;
+        }
+        schoolApp.guardianPassword = newGuardianPass;
+
+        addNewsFeedItem(`স্কুলের তথ্য ও পাসওয়ার্ড আপডেট করা হয়েছে: "${newName}"`);
+        applySchoolNameUI();
+        closeSchoolSettingsModal();
+        saveDB();
+        refreshUI();
+        showToast('স্কুলের সকল তথ্য ও পাসওয়ার্ড সফলভাবে আপডেট হয়েছে!');
+    }
+
+    function applyRoleBadgeText() {
+        const badgeEl = document.getElementById('header-role-badge');
+        if (!badgeEl) return;
+        if (currentRole === 'admin') {
+            badgeEl.innerText = currentLang === 'bn' ? 'প্রিন্সিপাল (অ্যাডমিন)' : 'Principal (Admin)';
+        } else if (currentRole === 'editor') {
+            badgeEl.innerText = currentLang === 'bn' ? 'শিক্ষক/স্টাফ (এডিটর)' : 'Teacher/Staff (Editor)';
+        } else if (currentRole === 'guardian') {
+            badgeEl.innerText = currentLang === 'bn' ? 'অভিভাবক (শুধুমাত্র নোটিশ)' : 'Guardian (Notices Only)';
+        }
+    }
+
+    function applyRoleClasses() {
+        document.body.classList.remove('is-admin', 'is-editor', 'is-guardian');
+        if (currentRole === 'admin') {
+            document.body.classList.add('is-admin');
+            applyRoleBadgeText();
+            switchTab('dashboard', document.getElementById('nav-dashboard'));
+        } else if (currentRole === 'editor') {
+            document.body.classList.add('is-editor');
+            applyRoleBadgeText();
+            switchTab('dashboard', document.getElementById('nav-dashboard'));
+        } else if (currentRole === 'guardian') {
+            document.body.classList.add('is-guardian');
+            applyRoleBadgeText();
+            switchTab('notices', document.getElementById('nav-notices'));
+        }
+    }
+
+    function toggleAdminLoginBox() {
+        const box = document.getElementById('admin-login-box');
+        box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function applySchoolNameUI() {
+        const name = (schoolApp && schoolApp.schoolName) ? schoolApp.schoolName : 'স্কুল ম্যানেজমেন্ট';
+        document.title = `${name} - স্কুল ম্যানেজমেন্ট`;
+        document.querySelectorAll('.editable-school-name').forEach(el => {
+            el.innerText = name;
+        });
+        const gmailChip = document.getElementById('connected-gmail-chip');
+        if (gmailChip && schoolApp && schoolApp.activeGmail) {
+            gmailChip.innerText = `☁️ ${schoolApp.activeGmail}`;
+        }
+    }
+
+    function addNewsFeedItem(text) {
+        if (!schoolApp) return;
+        if (!schoolApp.newsFeed) schoolApp.newsFeed = [];
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' }) + ', ' + now.toLocaleDateString('bn-BD');
+        schoolApp.newsFeed.unshift({
+            id: Date.now(),
+            text,
+            by: currentRole === 'admin' ? 'অ্যাডমিন' : 'শিক্ষক/স্টাফ',
+            time: timeStr
+        });
+        if (schoolApp.newsFeed.length > 40) schoolApp.newsFeed = schoolApp.newsFeed.slice(0, 40);
+    }
+
+    function openCreateSchoolModal() {
+        document.getElementById('create-school-error').innerText = '';
+        document.getElementById('create-school-modal').style.display = 'flex';
+    }
+
+    function closeCreateSchoolModal() {
+        document.getElementById('create-school-modal').style.display = 'none';
+    }
+
+    async function createNewSchoolAccount() {
+        const name = document.getElementById('reg-school-name').value.trim();
+        const address = document.getElementById('reg-school-address').value.trim();
+        const postcode = document.getElementById('reg-school-postcode').value.trim();
+        const password = document.getElementById('reg-admin-password').value;
+        const guardianPassword = document.getElementById('reg-guardian-password').value.trim();
+        const errEl = document.getElementById('create-school-error');
+
+        if (!tempConnectedGoogle || !tempConnectedGoogle.email) {
+            errEl.innerText = 'বাধ্যতামূলকভাবে আগে আপনার নিজস্ব Google / Gmail অ্যাকাউন্ট কানেক্ট করুন!';
+            return;
+        }
+
+        if (!name || !address || !postcode || !password || !guardianPassword) {
+            errEl.innerText = 'স্কুলের নাম, ঠিকানা, পোস্ট কোড, অ্যাডমিন পাসওয়ার্ড এবং গার্জিয়ান পাসওয়ার্ড সবগুলো পূরণ করুন।';
+            return;
+        }
+
+        if (password.length < 8) {
+            errEl.innerText = 'অ্যাডমিন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।';
+            return;
+        }
+
+        if (guardianPassword.length < 4 || guardianPassword.length > 10) {
+            errEl.innerText = 'গার্জিয়ান পাসওয়ার্ড ৪ থেকে ১০ অক্ষরের মধ্যে হতে হবে।';
+            return;
+        }
+
+        const existingLocal = Object.values(allSchoolsDB).find(s =>
+            s.schoolName === name && s.schoolAddress === address && s.schoolPostcode === postcode
+        );
+        if (existingLocal) {
+            errEl.innerText = 'এই তথ্য দিয়ে ইতিমধ্যে একটি স্কুল তৈরি করা আছে। অনুগ্রহ করে লগইন করুন।';
+            return;
+        }
+
+        const newSchoolId = 'school_' + Date.now();
+        schoolApp = normalizeSchoolData({
+            schoolId: newSchoolId,
+            schoolName: name,
+            schoolAddress: address,
+            schoolPostcode: postcode,
+            adminPassword: password,
+            guardianPassword: guardianPassword,
+            activeGmail: tempConnectedGoogle.email,
+            googleAccessToken: tempConnectedGoogle.accessToken,
+            lastActive: Date.now(),
+            classes: [...DEFAULT_CLASSES],
+            students: [],
+            transactions: [],
+            staff: [],
+            qrStaffUsers: [],
+            blockedQrTokens: [],
+            notices: [],
+            newsFeed: [],
+            attendance: {}
+        });
+
+        addNewsFeedItem(`"${name}" স্কুলের ডিজিটাল পোর্টাল তৈরি করা হয়েছে (${tempConnectedGoogle.email})।`);
+
+        allSchoolsDB[newSchoolId] = schoolApp;
+        currentRole = 'admin';
+        activeSession = { schoolId: newSchoolId, role: 'admin', loggedInAt: Date.now() };
+        localStorage.setItem(SESSION_KEY, JSON.stringify(activeSession));
+
+        applyRoleClasses();
+
+        document.getElementById('reg-school-name').value = '';
+        document.getElementById('reg-school-address').value = '';
+        document.getElementById('reg-school-postcode').value = '';
+        document.getElementById('reg-admin-password').value = '';
+        document.getElementById('reg-guardian-password').value = '';
+        tempConnectedGoogle = null;
+
+        closeCreateSchoolModal();
+        saveDB();
+        initApp();
+        showToast('নতুন স্কুল অ্যাকাউন্ট তৈরি ও আপনার নিজস্ব Google Drive-এ যুক্ত হয়েছে!');
+    }
+
+    function showToast(msg) {
+        const toast = document.getElementById("toast");
+        toast.innerText = msg;
+        toast.className = "show";
+        setTimeout(() => { toast.className = toast.className.replace("show", ""); }, 2500);
+    }
+
+    function handleAdminLogin() {
+        const name = document.getElementById('login-school-name').value.trim();
+        const address = document.getElementById('login-school-address').value.trim();
+        const postcode = document.getElementById('login-school-postcode').value.trim();
+        const password = document.getElementById('login-password').value;
+        const err = document.getElementById('login-error');
+
+        if (!name || !address || !postcode || !password) {
+            err.innerText = 'স্কুলের নাম, ঠিকানা, পোস্ট কোড এবং পাসওয়ার্ড—সবগুলো তথ্য দিন।';
+            return;
+        }
+
+        const matchedSchool = Object.values(allSchoolsDB).find(s =>
+            s.schoolName === name &&
+            s.schoolAddress === address &&
+            s.schoolPostcode === postcode &&
+            s.adminPassword === password
+        );
+
+        if (matchedSchool) {
+            schoolApp = normalizeSchoolData(matchedSchool);
+            currentRole = 'admin';
+            activeSession = { schoolId: schoolApp.schoolId, role: 'admin', loggedInAt: Date.now() };
+            localStorage.setItem(SESSION_KEY, JSON.stringify(activeSession));
+            applyRoleClasses();
+            err.innerText = '';
+            initApp();
+            showToast(`${schoolApp.schoolName}-এ স্বাগতম!`);
+        } else {
+            err.innerText = 'তথ্য মেলেনি! স্কুলের নাম, ঠিকানা, পোস্ট কোড ও পাসওয়ার্ড ১০০% সঠিক দিন (অথবা নিচের বাটন দিয়ে Google Drive থেকে রিস্টোর করুন)।';
+        }
+    }
+
+    function handleGuardianLogin() {
+        const name = document.getElementById('guardian-school-name').value.trim();
+        const gPass = document.getElementById('guardian-password').value.trim();
+        const err = document.getElementById('login-error');
+
+        if (!name || !gPass) {
+            err.innerText = 'স্কুলের নাম এবং গার্জিয়ান পাসওয়ার্ড দিন।';
+            return;
+        }
+
+        const matchedSchool = Object.values(allSchoolsDB).find(s =>
+            s.schoolName === name && s.guardianPassword === gPass
+        );
+
+        if (matchedSchool) {
+            schoolApp = normalizeSchoolData(matchedSchool);
+            currentRole = 'guardian';
+            activeSession = { schoolId: schoolApp.schoolId, role: 'guardian', loggedInAt: Date.now() };
+            localStorage.setItem(SESSION_KEY, JSON.stringify(activeSession));
+            applyRoleClasses();
+            err.innerText = '';
+            initApp();
+            showToast(`অভিভাবক পোর্টালে স্বাগতম (${schoolApp.schoolName})`);
+        } else {
+            err.innerText = 'স্কুলের নাম বা গার্জিয়ান পাসওয়ার্ড সঠিক নয়।';
+        }
+    }
+
+    function initApp() {
+        if (!schoolApp) return;
+        document.getElementById('login-screen').style.display = 'none';
+        const todayStr = getTodayDateString();
+        const attDateEl = document.getElementById('att-date');
+        if (attDateEl) attDateEl.value = todayStr;
+        populateClassDropdowns(getAllAvailableClasses());
+        applyLanguageUI();
+        applySchoolNameUI();
+        refreshUI();
+        startAutoSyncEngine();
+        pullLatestFromPersonalGoogleDrive(true);
+        if (currentRole === 'admin' && schoolApp.googleAccessToken) {
+            checkGoogleDriveStorageQuota(schoolApp.googleAccessToken);
+        }
+    }
+
+    function logout() {
+        if (autoSyncIntervalId) { clearInterval(autoSyncIntervalId); autoSyncIntervalId = null; }
+        localStorage.removeItem(SESSION_KEY);
+        activeSession = null;
+        currentRole = null;
+        schoolApp = null;
+        document.body.classList.remove('is-admin', 'is-editor', 'is-guardian');
+        document.getElementById('login-school-name').value = '';
+        document.getElementById('login-school-address').value = '';
+        document.getElementById('login-school-postcode').value = '';
+        document.getElementById('login-password').value = '';
+        document.getElementById('guardian-school-name').value = '';
+        document.getElementById('guardian-password').value = '';
+        document.getElementById('login-error').innerText = '';
+        document.querySelectorAll('.editable-school-name').forEach(el => {
+            el.innerText = 'স্কুল ম্যানেজমেন্ট';
+        });
+        document.getElementById('login-screen').style.display = 'flex';
+        showToast('সফলভাবে লগআউট হয়েছে। লোকাল স্টোরেজের ডেটা নিরাপদ আছে।');
+    }
+
+    function switchTab(tabId, btn) {
+        if (currentRole === 'guardian' && tabId !== 'notices') {
+            tabId = 'notices';
+            btn = document.getElementById('nav-notices');
+        }
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        const targetSec = document.getElementById('sec-' + tabId);
+        if (targetSec) targetSec.classList.add('active');
+        if (btn) btn.classList.add('active');
+        if (tabId === 'attendance') {
+            document.getElementById('att-date').value = getTodayDateString();
+            renderAttendanceSection();
+        }
+    }
+
+    function saveAllSchoolsDB() {
+        localStorage.setItem(DB_KEY, JSON.stringify(allSchoolsDB));
+    }
+
+    function saveDB() {
+        if (!schoolApp) return;
+        schoolApp.lastActive = Date.now();
+        allSchoolsDB[schoolApp.schoolId] = schoolApp;
+        saveAllSchoolsDB();
+        syncToPersonalGoogleDrive();
+    }
+
+    // ==========================================
+    // QR CODE GENERATOR & SCANNER
+    // ==========================================
+    function openQrGeneratorModal() {
+        if (currentRole !== 'admin' || !schoolApp) return;
+        const box = document.getElementById('qrcode-box');
+        box.innerHTML = '';
+        const payload = JSON.stringify({
+            schoolId: schoolApp.schoolId,
+            schoolName: schoolApp.schoolName,
+            schoolAddress: schoolApp.schoolAddress,
+            schoolPostcode: schoolApp.schoolPostcode,
+            guardianPassword: schoolApp.guardianPassword,
+            activeGmail: schoolApp.activeGmail || '',
+            driveFileId: schoolApp.driveFileId || null
+        });
+        new QRCode(box, {
+            text: payload,
+            width: 190,
+            height: 190
+        });
+        document.getElementById('qr-school-info').innerText = `স্কুল: ${schoolApp.schoolName} (${schoolApp.schoolPostcode})`;
+        document.getElementById('qr-gen-modal').style.display = 'flex';
+    }
+
+    function closeQrGeneratorModal() {
+        document.getElementById('qr-gen-modal').style.display = 'none';
+    }
+
+    async function processScannedQrText(decodedText, statusEl) {
+        try {
+            const data = JSON.parse(decodedText);
+            if (data.schoolId && data.schoolName) {
+                const deviceToken = getOrCreateStaffDeviceToken();
+                let targetSchool = allSchoolsDB[data.schoolId]
+                    ? normalizeSchoolData(allSchoolsDB[data.schoolId])
+                    : normalizeSchoolData({
+                        schoolId: data.schoolId,
+                        schoolName: data.schoolName,
+                        schoolAddress: data.schoolAddress || '',
+                        schoolPostcode: data.schoolPostcode || '',
+                        guardianPassword: data.guardianPassword || '1234',
+                        adminPassword: '',
+                        students: [],
+                        transactions: [],
+                        staff: [],
+                        qrStaffUsers: [],
+                        blockedQrTokens: [],
+                        notices: [],
+                        newsFeed: [],
+                        attendance: {}
+                    });
+
+                if (isStaffDeviceOrUserBlocked(targetSchool, deviceToken)) {
+                    statusEl.innerText = '❌ এই ডিভাইস/ইউজারটি অ্যাডমিন কর্তৃক ব্লক করা হয়েছে!';
+                    document.getElementById('login-error').innerText = 'আপনার QR স্টাফ অ্যাক্সেস ব্লক করা হয়েছে। অনুগ্রহ করে অ্যাডমিনের সাথে যোগাযোগ করুন।';
+                    return;
+                }
+
+                registerOrUpdateQrStaffJoin(targetSchool, deviceToken);
+                schoolApp = targetSchool;
+                allSchoolsDB[schoolApp.schoolId] = schoolApp;
+                saveAllSchoolsDB();
+
+                currentRole = 'editor';
+                activeSession = {
+                    schoolId: schoolApp.schoolId,
+                    role: 'editor',
+                    deviceToken: deviceToken,
+                    loggedInAt: Date.now()
+                };
+                localStorage.setItem(SESSION_KEY, JSON.stringify(activeSession));
+                applyRoleClasses();
+
+                await closeQrScannerModal();
+                initApp();
+                showToast(`${schoolApp.schoolName} এর সাথে যুক্ত হয়েছেন!`);
+            } else {
+                statusEl.innerText = 'অবৈধ স্কুল QR কোড!';
+            }
+        } catch (e) {
+            statusEl.innerText = 'সঠিক QR কোড স্ক্যান করুন।';
+        }
+    }
+
+    async function openQrScannerModal() {
+        const statusEl = document.getElementById('qr-scan-status');
+        document.getElementById('login-error').innerText = '';
+        statusEl.innerText = 'ক্যামেরা পারমিশন নেওয়া হচ্ছে...';
+        document.getElementById('qr-scan-modal').style.display = 'flex';
+
+        if (typeof Html5Qrcode === 'undefined') {
+            statusEl.innerText = 'QR স্ক্যানার লাইব্রেরি লোড হয়নি। গ্যালারি থেকে ছবি দিন।';
+            return;
+        }
+
+        await new Promise(resolve => setTimeout(resolve, 200));
+
+        try {
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                const testStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: { ideal: "environment" } }
+                });
+                testStream.getTracks().forEach(track => track.stop());
+            }
+        } catch (permErr) {
+            statusEl.innerText = 'ক্যামেরা পারমিশন পাওয়া যায়নি। নিচের বাটন থেকে গ্যালারির QR ছবি সিলেক্ট করুন।';
+            return;
+        }
+
+        try {
+            if (html5QrScanner) {
+                try {
+                    if (html5QrScanner.isScanning) await html5QrScanner.stop();
+                    await html5QrScanner.clear();
+                } catch (e) {}
+            }
+            html5QrScanner = new Html5Qrcode("qr-reader");
+            const onScanSuccess = async (decodedText) => { await processScannedQrText(decodedText, statusEl); };
+            const scanConfig = { fps: 10, qrbox: { width: 220, height: 220 } };
+
+            try {
+                await html5QrScanner.start({ facingMode: "environment" }, scanConfig, onScanSuccess, () => {});
+                statusEl.innerText = 'QR কোডের সামনে ক্যামেরা ধরুন';
+            } catch (envErr) {
+                const cameras = await Html5Qrcode.getCameras();
+                if (cameras && cameras.length > 0) {
+                    const backCam = cameras.find(c => /back|rear|environment/i.test(c.label)) || cameras[cameras.length - 1];
+                    await html5QrScanner.start(backCam.id, scanConfig, onScanSuccess, () => {});
+                    statusEl.innerText = 'QR কোডের সামনে ক্যামেরা ধরুন';
+                } else {
+                    throw new Error('কোনো ক্যামেরা ডিভাইস পাওয়া যায়নি।');
+                }
+            }
+        } catch (err) {
+            statusEl.innerText = 'লাইভ ক্যামেরা চালু হয়নি। নিচের বাটন দিয়ে গ্যালারি থেকে QR ছবি স্ক্যান করুন।';
+        }
+    }
+
+    async function scanQrFromFile(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        const statusEl = document.getElementById('qr-scan-status');
+        statusEl.innerText = 'ছবি থেকে QR কোড পড়া হচ্ছে...';
+
+        try {
+            if (html5QrScanner) {
+                try {
+                    if (html5QrScanner.isScanning) await html5QrScanner.stop();
+                    await html5QrScanner.clear();
+                } catch (e) {}
+            }
+            html5QrScanner = new Html5Qrcode("qr-reader");
+            const decodedText = await html5QrScanner.scanFile(file, true);
+            await processScannedQrText(decodedText, statusEl);
+        } catch (err) {
+            statusEl.innerText = 'ছবিতে পরিষ্কার QR কোড পাওয়া যায়নি। সঠিক ছবি দিন।';
+        } finally {
+            event.target.value = '';
+        }
+    }
+
+    async function closeQrScannerModal() {
+        document.getElementById('qr-scan-modal').style.display = 'none';
+        if (html5QrScanner) {
+            try {
+                if (html5QrScanner.isScanning) await html5QrScanner.stop();
+                await html5QrScanner.clear();
+            } catch (e) {}
+        }
+    }
+
+    // ==========================================
+    // NOTICES & NEWS FEED
+    // ==========================================
+    function openAddNoticeModal() {
+        if (currentRole !== 'admin') return;
+        document.getElementById('notice-title').value = '';
+        document.getElementById('notice-body').value = '';
+        document.getElementById('notice-modal').style.display = 'flex';
+    }
+
+    function closeNoticeModal() {
+        document.getElementById('notice-modal').style.display = 'none';
+    }
+
+    async function saveNotice() {
+        if (currentRole !== 'admin') return;
+        const title = document.getElementById('notice-title').value.trim();
+        const body = document.getElementById('notice-body').value.trim();
+        if (!title || !body) {
+            await showCustomDialog({ title: 'তথ্য প্রয়োজন', message: 'নোটিশের শিরোনাম ও বিবরণ লিখুন।' });
+            return;
+        }
+        if (!schoolApp.notices) schoolApp.notices = [];
+        schoolApp.notices.unshift({
+            id: Date.now(),
+            title,
+            body,
+            date: new Date().toLocaleDateString('bn-BD')
+        });
+        addNewsFeedItem(`নতুন নোটিশ প্রকাশিত হয়েছে: "${title}"`);
+        closeNoticeModal();
+        saveDB();
+        refreshUI();
+        showToast('নোটিশ প্রকাশিত হয়েছে!');
+    }
+
+    async function deleteNotice(id) {
+        if (currentRole !== 'admin') return;
+        const ok = await showCustomDialog({
+            title: 'নোটিশ মুছবেন?',
+            message: 'এই নোটিশটি মুছে ফেলতে চান?',
+            type: 'danger',
+            confirmText: 'মুছুন',
+            cancelText: 'বাতিল',
+            showCancel: true
+        });
+        if (ok) {
+            schoolApp.notices = schoolApp.notices.filter(n => n.id !== id);
+            saveDB();
+            refreshUI();
+            showToast('নোটিশ মুছে ফেলা হয়েছে!');
+        }
+    }
+
+    // ==========================================
+    // TRANSACTIONS (LATEST ALWAYS ON TOP)
+    // ==========================================
+    function canModifyWithin12Hours(item) {
+        if (currentRole === 'guardian') return false;
+        if (currentRole === 'admin') return true;
+        const created = item.createdAt || 0;
+        return (Date.now() - created) <= TWELVE_HOURS_MS;
+    }
+
+    async function saveTransaction() {
+        if (currentRole === 'guardian') return;
+        const editId = document.getElementById('edit-tx-id').value;
+        const type = document.getElementById('tx-type').value;
+        const date = document.getElementById('tx-date').value;
+        const desc = document.getElementById('tx-desc').value.trim();
+        const amount = parseFloat(document.getElementById('tx-amount').value);
+
+        if (!desc || isNaN(amount) || amount <= 0) {
+            await showCustomDialog({
+                title: 'তথ্য অসম্পূর্ণ',
+                message: 'সঠিক বিবরণ এবং ০-এর বেশি টাকার পরিমাণ দিন।',
+                confirmText: 'ঠিক আছে'
+            });
+            return;
+        }
+
+        if (editId) {
+            const tx = schoolApp.transactions.find(t => t.id == editId);
+            if (tx) {
+                if (!canModifyWithin12Hours(tx)) {
+                    await showCustomDialog({
+                        title: 'সময়সীমা শেষ',
+                        message: '১২ ঘণ্টা পার হয়ে যাওয়ায় শুধু অ্যাডমিন এটি এডিট করতে পারবেন।',
+                        confirmText: 'ঠিক আছে'
+                    });
+                    return;
+                }
+                tx.type = type;
+                tx.date = date;
+                tx.desc = desc;
+                tx.amount = amount;
+                addNewsFeedItem(`হিসাব আপডেট: ${desc} (৳ ${amount})`);
+            }
+        } else {
+            schoolApp.transactions.unshift({
+                id: Date.now(),
+                type, date, desc, amount,
+                by: currentRole === 'admin' ? 'Admin' : 'Editor',
+                createdAt: Date.now()
+            });
+            addNewsFeedItem(`নতুন ${type === 'income' ? 'আয়' : 'ব্যয়'}: ${desc} (৳ ${amount})`);
+        }
+
+        resetTxForm();
+        saveDB();
+        refreshUI();
+        showToast('হিসাব সংরক্ষণ ও সিঙ্ক করা হয়েছে!');
+    }
+
+    async function editTransaction(id) {
+        const tx = schoolApp.transactions.find(t => t.id === id);
+        if (!tx || !canModifyWithin12Hours(tx)) return;
+
+        document.getElementById('edit-tx-id').value = tx.id;
+        document.getElementById('tx-type').value = tx.type;
+        document.getElementById('tx-date').value = tx.date;
+        document.getElementById('tx-desc').value = tx.desc;
+        document.getElementById('tx-amount').value = tx.amount;
+
+        document.getElementById('tx-form-title').innerText = 'হিসাব এডিট করুন';
+        document.getElementById('tx-save-btn').innerText = 'আপডেট করুন';
+        document.getElementById('tx-cancel-btn').style.display = 'inline-block';
+    }
+
+    function resetTxForm() {
+        document.getElementById('edit-tx-id').value = '';
+        document.getElementById('tx-desc').value = '';
+        document.getElementById('tx-amount').value = '';
+        document.getElementById('tx-date').value = getTodayDateString();
+        document.getElementById('tx-form-title').innerText = currentLang === 'bn' ? 'নতুন আয় বা ব্যয় এন্ট্রি করুন' : 'Add New Income or Expense';
+        document.getElementById('tx-save-btn').innerText = currentLang === 'bn' ? 'হিসাব সংরক্ষণ করুন' : 'Save Entry';
+        document.getElementById('tx-cancel-btn').style.display = 'none';
+    }
+
+    async function deleteTransaction(id) {
+        const tx = schoolApp.transactions.find(t => t.id === id);
+        if (!tx || !canModifyWithin12Hours(tx)) return;
+        const confirmed = await showCustomDialog({
+            title: 'হিসাব মুছে ফেলবেন?',
+            message: `"${tx.desc}" (৳ ${tx.amount}) হিসাবটি স্থায়ীভাবে মুছে ফেলতে চান?`,
+            type: 'danger',
+            confirmText: 'হ্যাঁ, মুছুন',
+            cancelText: 'বাতিল',
+            showCancel: true
+        });
+        if (confirmed) {
+            schoolApp.transactions = schoolApp.transactions.filter(t => t.id !== id);
+            addNewsFeedItem(`হিসাব মুছে ফেলা হয়েছে: ${tx.desc}`);
+            saveDB();
+            refreshUI();
+            showToast('হিসাব মুছে ফেলা হয়েছে!');
+        }
+    }
+
+    // ==========================================
+    // STUDENT PHOTO COMPRESSION (CAMERA / GALLERY)
+    // ==========================================
+    let tempNewStudentPhoto = '';
+    let tempEditStudentPhoto = '';
+
+    function compressImageToDataUrl(file, maxDim = 220, quality = 0.72) {
+        return new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > h && w > maxDim) {
+                        h = Math.round((h * maxDim) / w);
+                        w = maxDim;
+                    } else if (h >= w && h > maxDim) {
+                        w = Math.round((w * maxDim) / h);
+                        h = maxDim;
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    resolve(canvas.toDataURL('image/jpeg', quality));
+                };
+                img.onerror = () => resolve('');
+                img.src = e.target.result;
+            };
+            reader.onerror = () => resolve('');
+            reader.readAsDataURL(file);
+        });
+    }
+
+    async function handleStudentPhotoSelected(event, mode) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        const compressed = await compressImageToDataUrl(file, 220, 0.72);
+        if (!compressed) {
+            showToast('ছবি প্রসেস করা যায়নি, অন্য ছবি দিন।');
+            return;
+        }
+        if (mode === 'new') {
+            tempNewStudentPhoto = compressed;
+            document.getElementById('new-st-photo-preview').src = compressed;
+        } else if (mode === 'edit') {
+            tempEditStudentPhoto = compressed;
+            document.getElementById('edit-st-photo-preview').src = compressed;
+        }
+        showToast('ছবি যুক্ত হয়েছে!');
+        event.target.value = '';
+    }
+
+    // ==========================================
+    // STUDENTS, EXCEL SHEET & ATTENDANCE COUNTS
+    // ==========================================
+    function getStudentMonthlyAttendanceCount(studentId, monthIndex) {
+        let presentDays = 0;
+        let absentDays = 0;
+        const att = schoolApp.attendance || {};
+        Object.keys(att).forEach(dateKey => {
+            const parts = dateKey.split('-');
+            if (parts.length === 3) {
+                const m = parseInt(parts[1], 10) - 1;
+                if (m === monthIndex && att[dateKey].students && att[dateKey].students[studentId]) {
+                    const entry = att[dateKey].students[studentId];
+                    const status = typeof entry === 'object' ? entry.status : entry;
+                    if (status === 'P') presentDays++;
+                    else if (status === 'A') absentDays++;
+                }
+            }
+        });
+        return { presentDays, absentDays };
+    }
+
+    function openAddStudentModal() {
+        if (currentRole === 'guardian') return;
+        populateClassDropdowns(getAllAvailableClasses());
+        const activeFilterVal = document.getElementById('filter-class').value;
+        if (activeFilterVal) {
+            document.getElementById('new-st-class').value = activeFilterVal;
+        }
+        tempNewStudentPhoto = '';
+        document.getElementById('new-st-photo-preview').src = DEFAULT_AVATAR_SVG;
+        document.getElementById('add-student-modal').style.display = 'flex';
+    }
+    function closeAddStudentModal() {
+        document.getElementById('add-student-modal').style.display = 'none';
+    }
+    async function saveNewStudent() {
+        if (currentRole === 'guardian') return;
+        const stClass = document.getElementById('new-st-class').value;
+        const roll = document.getElementById('new-st-roll').value.trim();
+        const name = document.getElementById('new-st-name').value.trim();
+        const phone = document.getElementById('new-st-phone').value.trim();
+
+        if (!roll || !name) {
+            await showCustomDialog({
+                title: 'তথ্য প্রয়োজন',
+                message: 'শিক্ষার্থীর রোল নম্বর এবং নাম অবশ্যই লিখতে হবে।',
+                confirmText: 'ঠিক আছে'
+            });
+            return;
+        }
+
+        schoolApp.students.push({
+            id: Date.now(),
+            class: stClass,
+            roll, name, phone,
+            photo: tempNewStudentPhoto || '',
+            fees: Array(12).fill(''),
+            fines: Array(12).fill(''),
+            createdAt: Date.now()
+        });
+
+        addNewsFeedItem(`নতুন শিক্ষার্থী ভর্তি: ${name} (${stClass} শ্রেণি, রোল: ${roll})`);
+        document.getElementById('new-st-roll').value = '';
+        document.getElementById('new-st-name').value = '';
+        document.getElementById('new-st-phone').value = '';
+        tempNewStudentPhoto = '';
+        closeAddStudentModal();
+        saveDB();
+        refreshUI();
+        showToast('নতুন ছাত্র সফলভাবে ভর্তি করা হয়েছে!');
+    }
+
+    function renderStudentsTable() {
+        populateClassDropdowns(getAllAvailableClasses());
+        const selectedClass = document.getElementById('filter-class').value;
+        const monthIdx = parseInt(document.getElementById('sheet-month-select').value, 10);
+        const tbody = document.getElementById('students-table-body');
+        tbody.innerHTML = '';
+
+        const filtered = schoolApp.students.filter(st => st.class === selectedClass);
+        const dayUnit = currentLang === 'bn' ? 'দিন' : 'd';
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#64748b;">${currentLang === 'bn' ? 'এই শ্রেণিতে কোনো শিক্ষার্থী নেই' : 'No students in this class'}</td></tr>`;
+            return;
+        }
+
+        filtered.forEach(st => {
+            const feeVal = (st.fees && st.fees[monthIdx]) ? st.fees[monthIdx] : '';
+            const fineVal = (st.fines && st.fines[monthIdx]) ? st.fines[monthIdx] : '';
+            const { presentDays, absentDays } = getStudentMonthlyAttendanceCount(st.id, monthIdx);
+            const avatarSrc = st.photo || DEFAULT_AVATAR_SVG;
+
+            const feeCell = feeVal
+                ? `<td class="excel-green">${feeVal}</td>`
+                : `<td class="excel-center" style="color:#94a3b8;">-</td>`;
+
+            const fineCell = fineVal && parseFloat(fineVal) > 0
+                ? `<td class="excel-red">${fineVal}</td>`
+                : `<td class="excel-center" style="color:#94a3b8;">০</td>`;
+
+            tbody.innerHTML += `
+                <tr class="row-clickable" onclick="openStudentModal(${st.id})">
+                    <td class="excel-center"><img src="${avatarSrc}" class="student-avatar" alt="ছবি"></td>
+                    <td><b>${st.roll}</b></td>
+                    <td>${st.name}</td>
+                    ${feeCell}
+                    ${fineCell}
+                    <td class="excel-green">${presentDays} ${dayUnit}</td>
+                    <td class="${absentDays > 0 ? 'excel-red' : 'excel-center'}">${absentDays} ${dayUnit}</td>
+                </tr>
+            `;
+        });
+    }
+
+    function openStudentModal(id) {
+        if (currentRole === 'guardian') return;
+        selectedStudentId = id;
+        const st = schoolApp.students.find(s => s.id === id);
+        if (!st) return;
+
+        populateClassDropdowns(getAllAvailableClasses());
+        const currentMonthIdx = parseInt(document.getElementById('sheet-month-select').value, 10);
+        document.getElementById('edit-month').value = String(currentMonthIdx);
+        document.getElementById('edit-fee-val').value = (st.fees && st.fees[currentMonthIdx]) ? st.fees[currentMonthIdx] : '';
+        document.getElementById('edit-fine-val').value = (st.fines && st.fines[currentMonthIdx]) ? st.fines[currentMonthIdx] : '';
+
+        const avatarEl = document.getElementById('modal-st-avatar');
+        if (st.photo) {
+            avatarEl.src = st.photo;
+            avatarEl.style.display = 'inline-block';
+        } else {
+            avatarEl.style.display = 'none';
+        }
+
+        tempEditStudentPhoto = st.photo || '';
+        document.getElementById('edit-st-photo-preview').src = st.photo || DEFAULT_AVATAR_SVG;
+
+        document.getElementById('modal-st-title').innerText = `${st.name} (রোল: ${st.roll}, শ্রেণি: ${st.class})`;
+        document.getElementById('modal-edit-name').value = st.name;
+        document.getElementById('modal-edit-roll').value = st.roll;
+        document.getElementById('modal-edit-phone').value = st.phone || '';
+        document.getElementById('modal-edit-class').value = st.class;
+        document.getElementById('student-edit-box').style.display = 'none';
+
+        document.getElementById('guardian-modal-close-wrap').style.display = 'none';
+
+        const months = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
+        let summaryHTML = `<div style="margin-bottom:6px;"><b>মোবাইল:</b> ${st.phone || 'নেই'}</div>`;
+        summaryHTML += `<b>মাসভিত্তিক বেতন ও জরিমানার বিবরণ:</b><ul style="margin-left:15px; margin-top:4px; font-size:11px;">`;
+        months.forEach((m, idx) => {
+            let f = (st.fees && st.fees[idx]) ? `<span style="color:#16a34a; font-weight:bold;">বেতন: ৳${st.fees[idx]}</span>` : 'বেতন: বকেয়া';
+            let fn = (st.fines && st.fines[idx] && parseFloat(st.fines[idx]) > 0) ? ` | <span style="color:#dc2626; font-weight:bold;">জরিমানা: ৳${st.fines[idx]}</span>` : '';
+            summaryHTML += `<li><b>${m}:</b> ${f}${fn}</li>`;
+        });
+        summaryHTML += `</ul>`;
+
+        document.getElementById('modal-body').innerHTML = summaryHTML;
+        document.getElementById('student-modal').style.display = 'flex';
+    }
+
+    function onEditMonthChange() {
+        const st = schoolApp.students.find(s => s.id === selectedStudentId);
+        if (!st) return;
+        const mIdx = parseInt(document.getElementById('edit-month').value, 10);
+        document.getElementById('edit-fee-val').value = (st.fees && st.fees[mIdx]) ? st.fees[mIdx] : '';
+        document.getElementById('edit-fine-val').value = (st.fines && st.fines[mIdx]) ? st.fines[mIdx] : '';
+    }
+
+    function toggleStudentEditForm() {
+        if (currentRole !== 'admin') return;
+        const box = document.getElementById('student-edit-box');
+        box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function closeModal() {
+        document.getElementById('student-modal').style.display = 'none';
+        selectedStudentId = null;
+    }
+
+    async function updateStudentInfo() {
+        if (currentRole !== 'admin') return;
+        const st = schoolApp.students.find(s => s.id === selectedStudentId);
+        if (!st) return;
+
+        st.name = document.getElementById('modal-edit-name').value.trim();
+        st.roll = document.getElementById('modal-edit-roll').value.trim();
+        st.phone = document.getElementById('modal-edit-phone').value.trim();
+        st.class = document.getElementById('modal-edit-class').value;
+        if (tempEditStudentPhoto) {
+            st.photo = tempEditStudentPhoto;
+        }
+
+        addNewsFeedItem(`শিক্ষার্থীর তথ্য ও ছবি সংশোধন: ${st.name} (${st.class})`);
+        saveDB();
+        closeModal();
+        refreshUI();
+        showToast('শিক্ষার্থীর তথ্য সফলভাবে আপডেট করা হয়েছে!');
+    }
+
+    async function tcOrDeleteStudent() {
+        if (currentRole !== 'admin') return;
+        const confirmed = await showCustomDialog({
+            title: 'টিসি / ডিলিট নিশ্চিত করুন',
+            message: 'এই ছাত্রকে টিসি দিয়ে বা স্থায়ীভাবে তালিকা থেকে বাদ দিতে চান?',
+            type: 'danger',
+            confirmText: 'হ্যাঁ, বাদ দিন',
+            cancelText: 'বাতিল',
+            showCancel: true
+        });
+        if (confirmed) {
+            const deletedId = selectedStudentId;
+            schoolApp.students = schoolApp.students.filter(s => s.id !== deletedId);
+            saveDB();
+            closeModal();
+            refreshUI();
+            showToast('ছাত্রকে তালিকা থেকে মুছে ফেলা হয়েছে!');
+        }
+    }
+
+    function saveStudentData() {
+        if (currentRole === 'guardian') return;
+        const st = schoolApp.students.find(s => s.id === selectedStudentId);
+        if (!st) return;
+
+        const mIndex = parseInt(document.getElementById('edit-month').value, 10);
+        const feeVal = document.getElementById('edit-fee-val').value.trim();
+        const fineVal = document.getElementById('edit-fine-val').value.trim();
+
+        if (!st.fees) st.fees = Array(12).fill('');
+        if (!st.fines) st.fines = Array(12).fill('');
+
+        st.fees[mIndex] = feeVal;
+        st.fines[mIndex] = fineVal;
+
+        addNewsFeedItem(`${st.name}-এর বেতন ও জরিমানা আপডেট করা হয়েছে।`);
+        saveDB();
+        closeModal();
+        refreshUI();
+        showToast('বেতন ও জরিমানা সেভ ও সিঙ্ক করা হয়েছে!');
+    }
+
+    // ==========================================
+    // DAILY ROLL CALL & ATTENDANCE
+    // ==========================================
+    function canStaffEditStudentAttendance(dateKey, entry) {
+        if (currentRole === 'guardian') return false;
+        const realToday = getTodayDateString();
+        if (dateKey !== realToday) return false;
+        if (currentRole === 'admin') return true;
+        if (!entry) return true;
+        const updatedAt = typeof entry === 'object' ? (entry.updatedAt || 0) : 0;
+        if (!updatedAt) return false;
+        return (Date.now() - updatedAt) <= ONE_HOUR_MS;
+    }
+
+    function renderAttendanceSection() {
+        populateClassDropdowns(getAllAvailableClasses());
+        const realToday = getTodayDateString();
+        const attDateInput = document.getElementById('att-date');
+        if (attDateInput) attDateInput.value = realToday;
+        const dateKey = realToday;
+
+        const selectedClass = document.getElementById('att-class-filter').value;
+        if (!schoolApp.attendance) schoolApp.attendance = {};
+        const dayRecord = schoolApp.attendance[dateKey] || { students: {}, staff: {} };
+
+        const stBody = document.getElementById('student-att-body');
+        stBody.innerHTML = '';
+        const filteredSt = schoolApp.students.filter(s => s.class === selectedClass);
+
+        if (filteredSt.length === 0) {
+            stBody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#64748b;">এই শ্রেণিতে কোনো শিক্ষার্থী নেই</td></tr>`;
+        } else {
+            filteredSt.forEach(st => {
+                const rawEntry = dayRecord.students ? dayRecord.students[st.id] : null;
+                const status = rawEntry ? (typeof rawEntry === 'object' ? rawEntry.status : rawEntry) : '';
+                const updatedAt = (rawEntry && typeof rawEntry === 'object') ? (rawEntry.updatedAt || 0) : 0;
+                const canEdit = canStaffEditStudentAttendance(dateKey, rawEntry);
+
+                let timeNote = '';
+                if (status && updatedAt && currentRole === 'editor') {
+                    const remMins = Math.max(0, Math.ceil((ONE_HOUR_MS - (Date.now() - updatedAt)) / 60000));
+                    timeNote = canEdit
+                        ? `<div style="font-size:10px; color:#0d9488;">পরিবর্তনের সময় বাকি: ${remMins} মি.</div>`
+                        : `<div style="font-size:10px; color:#dc2626;">🔒 ১ ঘণ্টা শেষ (শুধু প্রিন্সিপাল)</div>`;
+                }
+
+                const badge = status === 'P'
+                    ? `<span style="color:#16a34a; font-weight:bold;">উপস্থিত (P)</span>${timeNote}`
+                    : (status === 'A' ? `<span style="color:#dc2626; font-weight:bold;">অনুপস্থিত (A)</span>${timeNote}` : `<span style="color:#64748b;">হাজিরা হয়নি</span>`);
+
+                const actionButtons = currentRole !== 'guardian' ? (
+                    canEdit ? `
+                        <td>
+                            <button class="att-btn ${status === 'P' ? 'present-active' : ''}" onclick="markStudentAttendance(${st.id}, 'P')">উপস্থিত</button>
+                            <button class="att-btn ${status === 'A' ? 'absent-active' : ''}" onclick="markStudentAttendance(${st.id}, 'A')">অনুপস্থিত</button>
+                        </td>
+                    ` : `<td><span style="font-size:11px; color:#94a3b8; font-weight:600;">🔒 লকড</span></td>`
+                ) : '';
+
+                stBody.innerHTML += `
+                    <tr>
+                        <td><b>${st.roll}</b></td>
+                        <td>${st.name}</td>
+                        <td>${badge}</td>
+                        ${actionButtons}
+                    </tr>
+                `;
+            });
+        }
+
+        const staffBody = document.getElementById('staff-att-body');
+        staffBody.innerHTML = '';
+        const staffList = schoolApp.staff || [];
+
+        if (staffList.length === 0) {
+            staffBody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#64748b;">কোনো শিক্ষক বা স্টাফ যুক্ত করা হয়নি</td></tr>`;
+        } else {
+            staffList.forEach(sf => {
+                const rawStaff = dayRecord.staff ? dayRecord.staff[sf.id] : null;
+                const status = rawStaff ? (typeof rawStaff === 'object' ? rawStaff.status : rawStaff) : '';
+                const badge = status === 'P'
+                    ? `<span style="color:#16a34a; font-weight:bold;">উপস্থিত</span>`
+                    : (status === 'A' ? `<span style="color:#dc2626; font-weight:bold;">অনুপস্থিত</span>` : `<span style="color:#64748b;">বাকি</span>`);
+
+                const actionButtons = currentRole === 'admin' ? `
+                    <td>
+                        <button class="att-btn ${status === 'P' ? 'present-active' : ''}" onclick="markStaffAttendance(${sf.id}, 'P')">উপস্থিত</button>
+                        <button class="att-btn ${status === 'A' ? 'absent-active' : ''}" onclick="markStaffAttendance(${sf.id}, 'A')">অনুপস্থিত</button>
+                    </td>
+                ` : '';
+
+                staffBody.innerHTML += `
+                    <tr>
+                        <td><b>${sf.name}</b></td>
+                        <td>${sf.cat}</td>
+                        <td>${badge}</td>
+                        ${actionButtons}
+                    </tr>
+                `;
+            });
+        }
+    }
+
+    async function markStudentAttendance(studentId, status) {
+        if (currentRole === 'guardian') return;
+        const dateKey = getTodayDateString();
+        document.getElementById('att-date').value = dateKey;
+
+        if (!schoolApp.attendance) schoolApp.attendance = {};
+        if (!schoolApp.attendance[dateKey]) schoolApp.attendance[dateKey] = { students: {}, staff: {} };
+        if (!schoolApp.attendance[dateKey].students) schoolApp.attendance[dateKey].students = {};
+
+        const existing = schoolApp.attendance[dateKey].students[studentId];
+        if (!canStaffEditStudentAttendance(dateKey, existing)) {
+            await showCustomDialog({
+                title: 'সময়সীমা শেষ (লকড)',
+                message: 'রোল কল করার বা শেষ পরিবর্তনের ১ ঘণ্টা পার হয়ে গেছে। এখন শুধুমাত্র প্রিন্সিপাল (অ্যাডমিন) এটি পরিবর্তন করতে পারবেন।',
+                confirmText: 'ঠিক আছে'
+            });
+            renderAttendanceSection();
+            return;
+        }
+
+        schoolApp.attendance[dateKey].students[studentId] = {
+            status: status,
+            updatedAt: Date.now(),
+            by: currentRole
+        };
+
+        saveDB();
+        renderAttendanceSection();
+        renderStudentsTable();
+        showToast(status === 'P' ? 'উপস্থিত মার্ক করা হয়েছে (১ ঘণ্টা পর্যন্ত পরিবর্তনযোগ্য)' : 'অনুপস্থিত মার্ক করা হয়েছে (১ ঘণ্টা পর্যন্ত পরিবর্তনযোগ্য)');
+    }
+
+    function markStaffAttendance(staffId, status) {
+        if (currentRole !== 'admin') return;
+        const dateKey = getTodayDateString();
+        document.getElementById('att-date').value = dateKey;
+
+        if (!schoolApp.attendance) schoolApp.attendance = {};
+        if (!schoolApp.attendance[dateKey]) schoolApp.attendance[dateKey] = { students: {}, staff: {} };
+        if (!schoolApp.attendance[dateKey].staff) schoolApp.attendance[dateKey].staff = {};
+
+        schoolApp.attendance[dateKey].staff[staffId] = {
+            status: status,
+            updatedAt: Date.now()
+        };
+        saveDB();
+        renderAttendanceSection();
+        showToast('শিক্ষক/স্টাফ হাজিরা আপডেট হয়েছে');
+    }
+
+    // ==========================================
+    // STAFF MANAGEMENT
+    // ==========================================
+    function openAddStaffModal() {
+        if (currentRole !== 'admin') return;
+        document.getElementById('edit-staff-id').value = '';
+        document.getElementById('staff-name').value = '';
+        document.getElementById('staff-phone').value = '';
+        document.getElementById('staff-salary').value = '';
+        document.getElementById('staff-modal-title').innerText = 'নতুন শিক্ষক/স্টাফ যুক্ত করুন';
+        document.getElementById('staff-modal').style.display = 'flex';
+    }
+
+    function editStaff(id) {
+        if (currentRole !== 'admin') return;
+        const st = schoolApp.staff.find(s => s.id === id);
+        if (!st) return;
+
+        document.getElementById('edit-staff-id').value = st.id;
+        document.getElementById('staff-name').value = st.name;
+        document.getElementById('staff-cat').value = st.cat;
+        document.getElementById('staff-phone').value = st.phone;
+        document.getElementById('staff-salary').value = st.salary;
+        document.getElementById('staff-modal-title').innerText = 'শিক্ষক/স্টাফের তথ্য এডিট করুন';
+        document.getElementById('staff-modal').style.display = 'flex';
+    }
+
+    function closeStaffModal() {
+        document.getElementById('staff-modal').style.display = 'none';
+    }
+
+    async function saveStaff() {
+        if (currentRole !== 'admin') return;
+        const editId = document.getElementById('edit-staff-id').value;
+        const name = document.getElementById('staff-name').value.trim();
+        const cat = document.getElementById('staff-cat').value;
+        const phone = document.getElementById('staff-phone').value.trim();
+        const salary = parseFloat(document.getElementById('staff-salary').value) || 0;
+
+        if (!name || !phone) {
+            await showCustomDialog({
+                title: 'তথ্য প্রয়োজন',
+                message: 'শিক্ষক বা স্টাফের নাম এবং মোবাইল নম্বর আবশ্যক।',
+                confirmText: 'ঠিক আছে'
+            });
+            return;
+        }
+
+        if (!schoolApp.staff) schoolApp.staff = [];
+
+        if (editId) {
+            const st = schoolApp.staff.find(s => s.id == editId);
+            if (st) {
+                st.name = name;
+                st.cat = cat;
+                st.phone = phone;
+                st.salary = salary;
+            }
+        } else {
+            schoolApp.staff.push({ id: Date.now(), name, cat, phone, salary });
+            addNewsFeedItem(`নতুন ${cat} যুক্ত হয়েছেন: ${name}`);
+        }
+
+        closeStaffModal();
+        saveDB();
+        refreshUI();
+        showToast('শিক্ষক/স্টাফের তথ্য সফলভাবে সংরক্ষিত হয়েছে!');
+    }
+
+    async function deleteStaff(id) {
+        if (currentRole !== 'admin') return;
+        const st = (schoolApp.staff || []).find(item => item.id === id);
+        const confirmed = await showCustomDialog({
+            title: 'স্টাফ মুছে ফেলবেন?',
+            message: `${st ? `"${st.name}"-কে` : 'এই স্টাফকে'} তালিকা থেকে স্থায়ীভাবে মুছে ফেলতে চান?`,
+            type: 'danger',
+            confirmText: 'হ্যাঁ, মুছুন',
+            cancelText: 'বাতিল',
+            showCancel: true
+        });
+        if (confirmed) {
+            schoolApp.staff = schoolApp.staff.filter(item => item.id !== id);
+            saveDB();
+            refreshUI();
+            showToast('স্টাফের তথ্য মুছে ফেলা হয়েছে!');
+        }
+    }
+
+    // ==========================================
+    // REFRESH ALL UI
+    // ==========================================
+    function refreshUI() {
+        // 1. News Feed (Inside Notice Board tab; visible ONLY to Admin & Staff/Editor)
+        const feedEl = document.getElementById('news-feed-list');
+        if (feedEl) {
+            const feeds = schoolApp.newsFeed || [];
+            if (feeds.length === 0) {
+                feedEl.innerHTML = `<p style="font-size:12px; color:#64748b;">এখনো কোনো সাম্প্রতিক আপডেট নেই।</p>`;
+            } else {
+                feedEl.innerHTML = feeds.slice(0, 10).map(f => `
+                    <div class="feed-item">
+                        <b>${f.text}</b>
+                        <span class="feed-time">আপডেট করেছেন: ${f.by} • ${f.time}</span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // 2. School Notices (Visible to Admin, Staff & Guardian)
+        const noticeEl = document.getElementById('notices-list');
+        if (noticeEl) {
+            const notices = schoolApp.notices || [];
+            if (notices.length === 0) {
+                noticeEl.innerHTML = `<p style="font-size:12px; color:#64748b;">বর্তমানে কোনো নতুন নোটিশ নেই।</p>`;
+            } else {
+                noticeEl.innerHTML = notices.map(n => `
+                    <div class="notice-card">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <b style="font-size:13px; color:#92400e;">${n.title}</b>
+                            ${currentRole === 'admin' ? `<button class="btn btn-danger btn-sm" style="padding:2px 6px; font-size:10px;" onclick="deleteNotice(${n.id})">মুছুন</button>` : ''}
+                        </div>
+                        <p style="font-size:12px; color:#334155; margin-top:4px;">${n.body}</p>
+                        <span style="font-size:10px; color:#78350f; display:block; margin-top:4px;">প্রকাশের তারিখ: ${n.date}</span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // 3. Stats
+        const personWord = currentLang === 'bn' ? 'জন' : '';
+        document.getElementById('stat-total-students').innerText = `${schoolApp.students.length} ${personWord}`.trim();
+
+        let totalFeesCollected = 0;
+        let totalFinesCollected = 0;
+        schoolApp.students.forEach(st => {
+            (st.fees || []).forEach(f => {
+                let num = parseFloat(f);
+                if (!isNaN(num)) totalFeesCollected += num;
+            });
+            (st.fines || []).forEach(fn => {
+                let num = parseFloat(fn);
+                if (!isNaN(num)) totalFinesCollected += num;
+            });
+        });
+
+        document.getElementById('stat-total-fees').innerText = '৳ ' + totalFeesCollected.toLocaleString();
+        document.getElementById('stat-total-fines').innerText = '৳ ' + totalFinesCollected.toLocaleString();
+
+        let totalIn = totalFeesCollected + totalFinesCollected;
+        let totalOut = 0;
+
+        schoolApp.transactions.forEach(t => {
+            if (t.type === 'income') totalIn += t.amount;
+            else totalOut += t.amount;
+        });
+
+        document.getElementById('stat-balance').innerText = '৳ ' + (totalIn - totalOut).toLocaleString();
+
+        // 4. Transactions (Latest at top)
+        const txBody = document.getElementById('tx-table-body');
+        txBody.innerHTML = '';
+        schoolApp.transactions.forEach(t => {
+            const allowAction = canModifyWithin12Hours(t);
+            const actionCol = currentRole !== 'guardian' ? `
+                <td>
+                    ${allowAction ? `<button class="btn btn-primary btn-sm" onclick="editTransaction(${t.id})">✏️</button>` : ''}
+                    ${allowAction ? `<button class="btn btn-danger btn-sm" onclick="deleteTransaction(${t.id})">🗑️</button>` : '<span style="font-size:10px;color:#94a3b8;">লকড</span>'}
+                </td>
+            ` : '';
+            const typeLabel = t.type === 'income'
+                ? (currentLang === 'bn' ? 'আয়' : 'Income')
+                : (currentLang === 'bn' ? 'ব্যয়' : 'Expense');
+            txBody.innerHTML += `
+                <tr>
+                    <td>${t.date}</td>
+                    <td>${t.desc}</td>
+                    <td><span style="color:${t.type==='income'?'green':'red'}">${typeLabel}</span></td>
+                    <td><b>৳ ${t.amount}</b></td>
+                    ${actionCol}
+                </tr>
+            `;
+        });
+
+        // 5. Staff Table
+        const staffBody = document.getElementById('staff-table-body');
+        if (staffBody) {
+            staffBody.innerHTML = '';
+            if (schoolApp.staff && schoolApp.staff.length > 0) {
+                schoolApp.staff.forEach(st => {
+                    const actionTd = currentRole === 'admin' ? `
+                        <td>
+                            <button class="btn btn-primary btn-sm" onclick="editStaff(${st.id})">✏️</button>
+                            <button class="btn btn-danger btn-sm" onclick="deleteStaff(${st.id})">মুছুন</button>
+                        </td>
+                    ` : '';
+                    staffBody.innerHTML += `
+                        <tr>
+                            <td><b>${st.name}</b></td>
+                            <td>${st.cat}</td>
+                            <td>${st.phone}</td>
+                            <td>৳ ${st.salary}</td>
+                            ${actionTd}
+                        </tr>
+                    `;
+                });
+            } else {
+                staffBody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#64748b;">কোনো শিক্ষক বা স্টাফ যুক্ত করা হয়নি</td></tr>`;
+            }
+        }
+
+        renderQrJoinedStaffTable();
+        renderStudentsTable();
+        renderAttendanceSection();
+    }
+</script>
+</body>
+</html>
